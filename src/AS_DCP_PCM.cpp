@@ -271,6 +271,8 @@ ASDCP::PCM::MXFReader::h__Reader::OpenRead(const std::string& filename)
   if ( ASDCP_FAILURE(result) )
     return result;
 
+  m_ADesc.ContainerDuration = 0;
+
   if( ASDCP_SUCCESS(result) )
     {
       InterchangeObject* Object = 0
