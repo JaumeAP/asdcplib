@@ -298,8 +298,10 @@ phdr_unwrap_LDADD = libphdr.la libas02.la libasdcp.la libkumu.la
 endif
 
 # list of programs that need to be compiled for use in test suite
-check_PROGRAMS = asdcp-mem-test path-test \
-	fips-186-rng-test asdcp-version
+check_PROGRAMS = asdcp-mem-test path-test asdcp-version
+if HAVE_OPENSSL
+check_PROGRAMS += fips-186-rng-test
+endif
 if DEV_HEADERS
 check_PROGRAMS += tt-xform
 endif
@@ -308,6 +310,7 @@ endif
 # list of libraries to link against for a test program
 asdcp_mem_test_SOURCES = asdcp-mem-test.cpp
 asdcp_mem_test_LDADD = libasdcp.la
+asdcp_mem_test_CPPFLAGS = $(AM_CPPFLAGS) -DASDCP_PLATFORM=\"@host@\"
 
 path_test_SOURCES = path-test.cpp
 path_test_LDADD = libkumu.la
@@ -325,9 +328,12 @@ endif
 
 
 # list of test scripts to execute during "make check"
-TESTS = rng-tst.sh gen-tst.sh \
+TESTS = gen-tst.sh \
 	jp2k-tst.sh jp2k-crypt-tst.sh jp2k-stereo-tst.sh jp2k-stereo-crypt-tst.sh \
 	wav-tst.sh wav-crypt-tst.sh mpeg-tst.sh mpeg-crypt-tst.sh
+if HAVE_OPENSSL
+TESTS += rng-tst.sh
+endif
 
 # environment variables to pass to above tests
 TESTS_ENVIRONMENT = BUILD_DIR="." TEST_FILES=../tests TEST_FILE_PREFIX=DCPd1-M1 \
