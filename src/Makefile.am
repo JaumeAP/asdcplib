@@ -299,9 +299,6 @@ endif
 
 # list of programs that need to be compiled for use in test suite
 check_PROGRAMS = asdcp-mem-test path-test asdcp-version
-if HAVE_OPENSSL
-check_PROGRAMS += fips-186-rng-test
-endif
 if DEV_HEADERS
 check_PROGRAMS += tt-xform
 endif
@@ -329,10 +326,13 @@ endif
 
 # list of test scripts to execute during "make check"
 TESTS = gen-tst.sh \
-	jp2k-tst.sh jp2k-crypt-tst.sh jp2k-stereo-tst.sh jp2k-stereo-crypt-tst.sh \
-	wav-tst.sh wav-crypt-tst.sh mpeg-tst.sh mpeg-crypt-tst.sh
+	jp2k-tst.sh jp2k-stereo-tst.sh wav-tst.sh mpeg-tst.sh
+
+# programs and tests that need OpenSSL (AES encryption, FIPS 186 PRNG)
 if HAVE_OPENSSL
-TESTS += rng-tst.sh
+check_PROGRAMS += fips-186-rng-test
+TESTS += rng-tst.sh jp2k-crypt-tst.sh jp2k-stereo-crypt-tst.sh \
+	wav-crypt-tst.sh mpeg-crypt-tst.sh
 endif
 
 # environment variables to pass to above tests
