@@ -265,16 +265,25 @@ SSLeay();
                              \+ $((0xf))
                     }
 
-                    openssl_version_req_number=`openssl_version_to_number "$openssl_version_req"`
-                    openssl_version_number=`openssl_version_to_number "$OPENSSL_VERSION"`
+                    dnl LibreSSL defines OPENSSL_VERSION_TEXT as a macro, not a quoted version
+                    case "$OPENSSL_VERSION" in
+                    [[0-9]]*)
+                        openssl_version_req_number=`openssl_version_to_number "$openssl_version_req"`
+                        openssl_version_number=`openssl_version_to_number "$OPENSSL_VERSION"`
 
-                    openssl_version_check=`expr $openssl_version_number \>\= $openssl_version_req_number`
-                    if test "$openssl_version_check" = "1"; then
-                        AC_MSG_RESULT([yes])
-                    else
-                        AC_MSG_RESULT([no])
-                        AC_MSG_WARN([Found $OPENSSL_VERSION, which is older than required. Possible compilation failure.])
-                    fi
+                        openssl_version_check=`expr $openssl_version_number \>\= $openssl_version_req_number`
+                        if test "$openssl_version_check" = "1"; then
+                            AC_MSG_RESULT([yes])
+                        else
+                            AC_MSG_RESULT([no])
+                            AC_MSG_WARN([Found $OPENSSL_VERSION, which is older than required. Possible compilation failure.])
+                        fi
+                        ;;
+                    *)
+                        AC_MSG_RESULT([unknown])
+                        AC_MSG_WARN([Unable to read a version number from openssl/opensslv.h; version check skipped.])
+                        ;;
+                    esac
                 else
                     AC_MSG_RESULT([no])
                     AC_MSG_WARN([Missing header openssl/opensslv.h. Unable to determine OpenSSL version.])

@@ -164,6 +164,9 @@ ASDCP::AESEncContext::EncryptBlock(const byte_t* pt_buf, byte_t* ct_buf, ui32_t 
   if ( m_Context.empty() )
     return  RESULT_INIT;
 
+  if ( block_size == 0 ) // NDEBUG builds pass the assert; there is nothing to do
+    return RESULT_OK;
+
   if ( ! m_Context->Update(pt_buf, ct_buf, block_size) )
     {
       print_ssl_error();
@@ -237,6 +240,9 @@ ASDCP::AESDecContext::DecryptBlock(const byte_t* ct_buf, byte_t* pt_buf, ui32_t 
 
   if ( m_Context.empty() )
     return  RESULT_INIT;
+
+  if ( block_size == 0 ) // NDEBUG builds pass the assert; there is nothing to do
+    return RESULT_OK;
 
   if ( ! m_Context->Update(ct_buf, pt_buf, block_size) )
     {
