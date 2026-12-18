@@ -100,7 +100,7 @@ MinimumDataSize(ASDCP::JP2K::Marker_t type)
     {
     case ASDCP::JP2K::MRK_SIZ: return 45;  // 36 fixed bytes + 3 components * 3
     case ASDCP::JP2K::MRK_COD: return 10;  // Scod + SGcod + SPcod
-    case ASDCP::JP2K::MRK_QCD: return 3;   // Sqcd + one SPqcd pair
+    case ASDCP::JP2K::MRK_QCD: return 2;   // Sqcd + one SPqcd byte (NL=0 reversible)
     case ASDCP::JP2K::MRK_CAP: return 4;   // Pcap
     default: return 0;
     }
