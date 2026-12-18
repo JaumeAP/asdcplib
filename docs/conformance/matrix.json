@@ -1305,10 +1305,10 @@
           "code": "src/MDD.cpp:86, src/MDD.cpp:1013, src/AS_DCP_PCM.cpp:612, src/AS_02_PCM.cpp:416",
           "id": "ST382-01",
           "quote": "Wave Frame-Wrapped Element",
-          "reason": "test covers the frame-wrapped wave key (01h) only; clip wrapping (02h) is not tested",
+          "reason": "",
           "requirement": "6.5.1, Table 1: key bytes 13-16 for frame-wrapped (01h) and clip-wrapped (02h) wave sound elements; count in byte 14, element number in byte 16",
-          "status": "partly met",
-          "test": "src/fixture-mxf-test.cpp::check_wav_elements"
+          "status": "met",
+          "test": "src/fixture-mxf-test.cpp::check_wav_elements, src/fixture-mxf-test.cpp::check_as02_wav_clip"
         },
         {
           "code": "src/AS_DCP_PCM.cpp:613, src/AS_02_PCM.cpp:417",
@@ -1323,19 +1323,19 @@
           "code": "src/KLV.cpp:152, src/AS_DCP_PCM.cpp:641, src/AS_02_internal.h:358, src/AS_02_internal.h:387",
           "id": "ST382-03",
           "quote": "For frame wrapping, the length field of the KLV-coded element shall be 4 bytes BER long-form encoded",
-          "reason": "test covers the frame-wrapped 4-byte BER length only; the clip-wrapped 8-byte length is not tested",
+          "reason": "",
           "requirement": "6.5.5: 4-byte BER length for frame wrapping, 8-byte BER (87h) for clip wrapping",
-          "status": "partly met",
-          "test": "src/fixture-mxf-test.cpp::check_wav_elements"
+          "status": "met",
+          "test": "src/fixture-mxf-test.cpp::check_wav_elements, src/fixture-mxf-test.cpp::check_as02_wav_clip"
         },
         {
           "code": "src/AS_02_PCM.cpp:458, src/AS_02_internal.h:341, src/AS_02_internal.h:372, src/AS_DCP_PCM.cpp:641",
           "id": "ST382-04",
           "quote": "In a clip-wrapped file, the element value shall be the complete wave audio data.",
-          "reason": "test proves the frame-wrapped values are the wave data in order; clip wrapping and picture alignment are not tested",
+          "reason": "test proves frame-wrapped and clip-wrapped values; the start alignment with a picture frame is not tested (asdcplib writes sound-only track files)",
           "requirement": "6.5.6: clip-wrapped value is the whole wave data; frame-wrapped audio starts where the synchronized picture frame starts",
           "status": "partly met",
-          "test": "src/fixture-mxf-test.cpp::check_wav_elements"
+          "test": "src/fixture-mxf-test.cpp::check_wav_elements, src/fixture-mxf-test.cpp::check_as02_wav_clip"
         },
         {
           "code": "src/MDD.cpp:65, src/MDD.cpp:1148, src/AS_DCP_PCM.cpp:619, src/AS_02_PCM.cpp:424, src/AS_DCP_internal.h:826",

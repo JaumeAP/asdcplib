@@ -354,7 +354,12 @@ endif
 # wraps the tests/ fixtures and checks the MXF bytes against ST 379-1, ST 381-1 and ST 382
 check_PROGRAMS += fixture-mxf-test
 fixture_mxf_test_SOURCES = fixture-mxf-test.cpp
+if USE_AS_02
+fixture_mxf_test_CPPFLAGS = $(AM_CPPFLAGS) -DTEST_AS_02
+fixture_mxf_test_LDADD = libas02.la libasdcp.la libkumu.la
+else
 fixture_mxf_test_LDADD = libasdcp.la libkumu.la
+endif
 TESTS += fixture-mxf-test
 
 # environment variables to pass to above tests

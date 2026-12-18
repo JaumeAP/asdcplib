@@ -32,11 +32,21 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   asdcplib. Expected values come from the standards and from the fixtures' own headers:
   ST 379-1 Table 2 (essence element key bytes 1-12), ST 382 Table 1 and 6.5.5-6.5.6
   (wave element key, 4-byte BER length, element value), ST 381-1 6.1 (MPEG picture
-  element key). The fixture folder is $TEST_FILES (make check sets ../tests); the MXF
+  element key). With AS-02, the WAV fixture is also clip-wrapped and checked against
+  ST 382 6.5.5-6.5.6 (8-byte BER length, one element holding all the wave data). The fixture folder is $TEST_FILES (make check sets ../tests); the MXF
   files are written to the current directory and removed.
 */
 
 #include <AS_DCP.h>
+#ifdef TEST_AS_02
+#include <AS_02.h>
+#include <Metadata.h>
+
+namespace ASDCP {
+  // libasdcp, declared in AS_DCP_internal.h, which a program outside the library cannot include
+  Result_t PCM_ADesc_to_MD(PCM::AudioDescriptor& ADesc, MXF::WaveAudioDescriptor* ADescObj);
+}
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -75,12 +85,12 @@ read_file(const std::string& path, std::vector<ui8_t>& out)
   return true;
 }
 
-struct KLVPacket { size_t key_at; size_t length_size; ui64_t length; size_t value_at; };
+struct MXFPacket { size_t key_at; size_t length_size; ui64_t length; size_t value_at; };
 
 // Splits a whole file into top-level KLV packets (ST 377-1: an MXF file is a sequence of
 // KLV packets). Accepts short and long BER forms. Returns false if the file does not split.
 static bool
-split_klv(const std::vector<ui8_t>& file, std::vector<KLVPacket>& packets)
+split_klv(const std::vector<ui8_t>& file, std::vector<MXFPacket>& packets)
 {
   size_t p = 0;
   packets.clear();
@@ -89,7 +99,7 @@ split_klv(const std::vector<ui8_t>& file, std::vector<KLVPacket>& packets)
       if ( file.size() - p < 17 || file[p] != 0x06 || file[p + 1] != 0x0e || file[p + 2] != 0x2b || file[p + 3] != 0x34 )
 	return false;
 
-      KLVPacket k;
+      MXFPacket k;
       k.key_at = p;
       ui8_t first = file[p + 16];
       ui64_t length = 0;
@@ -175,7 +185,7 @@ check_wav_elements()
   WriterInfo info;
   info.LabelSetType = LS_MXF_SMPTE;
   Kumu::GenRandomUUID(info.AssetUUID);
-  check(ASDCP_SUCCESS(parser.OpenRead(in, Rational(24, 1))) && ASDCP_SUCCESS(parser.FillAudioDescriptor(desc)),
+  check(ASDCP_SUCCESS(parser.OpenRead(in, ASDCP::Rational(24, 1))) && ASDCP_SUCCESS(parser.FillAudioDescriptor(desc)),
 	"wav: open the fixture");
 
   PCM::MXFWriter writer;
@@ -186,7 +196,7 @@ check_wav_elements()
   check(ASDCP_SUCCESS(writer.Finalize()), "wav: finalize");
 
   std::vector<ui8_t> wav, mxf;
-  std::vector<KLVPacket> packets;
+  std::vector<MXFPacket> packets;
   size_t data_at = 0, data_len = 0;
   ui32_t block_align = 0;
   check(read_file(in, wav) && wav_data(wav, data_at, data_len, block_align), "wav: parse the fixture");
@@ -254,7 +264,7 @@ check_mpeg_elements()
   check(ASDCP_SUCCESS(writer.Finalize()), "mpeg: finalize");
 
   std::vector<ui8_t> ves, mxf;
-  std::vector<KLVPacket> packets;
+  std::vector<MXFPacket> packets;
   check(read_file(in, ves), "mpeg: read the fixture");
   check(read_file(out, mxf) && split_klv(mxf, packets), "mpeg: the MXF file is a sequence of KLV packets");
 
@@ -286,11 +296,75 @@ check_mpeg_elements()
   remove(out.c_str());
 }
 
+#ifdef TEST_AS_02
+static void
+check_as02_wav_clip()
+{
+  const std::string in = fixture_dir() + "/DCPd1-M1.wav";
+  const std::string out = "fixture-mxf-test-as02-wav.mxf";
+  remove(out.c_str());
+
+  PCM::WAVParser parser;
+  PCM::AudioDescriptor desc;
+  WriterInfo info;
+  info.LabelSetType = LS_MXF_SMPTE;
+  Kumu::GenRandomUUID(info.AssetUUID);
+  check(ASDCP_SUCCESS(parser.OpenRead(in, ASDCP::Rational(24, 1))) && ASDCP_SUCCESS(parser.FillAudioDescriptor(desc)),
+	"as-02 wav: open the fixture");
+  desc.EditRate = ASDCP::Rational(24, 1);
+
+  MXF::WaveAudioDescriptor* essence_descriptor = new MXF::WaveAudioDescriptor(&DefaultSMPTEDict());
+  check(ASDCP_SUCCESS(PCM_ADesc_to_MD(desc, essence_descriptor)), "as-02 wav: fill the descriptor");
+  MXF::InterchangeObject_list_t sub_descriptors;
+
+  AS_02::PCM::MXFWriter writer;
+  PCM::FrameBuffer frame(PCM::CalcFrameBufferSize(desc));
+  check(ASDCP_SUCCESS(writer.OpenWrite(out, info, essence_descriptor, sub_descriptors, ASDCP::Rational(24, 1))),
+	"as-02 wav: open the MXF writer");
+  while ( ASDCP_SUCCESS(parser.ReadFrame(frame)) )
+    check(ASDCP_SUCCESS(writer.WriteFrame(frame)), "as-02 wav: write a frame");
+  check(ASDCP_SUCCESS(writer.Finalize()), "as-02 wav: finalize");
+
+  std::vector<ui8_t> wav, mxf;
+  std::vector<MXFPacket> packets;
+  size_t data_at = 0, data_len = 0;
+  ui32_t block_align = 0;
+  check(read_file(in, wav) && wav_data(wav, data_at, data_len, block_align), "as-02 wav: parse the fixture");
+  check(read_file(out, mxf) && split_klv(mxf, packets), "as-02 wav: the MXF file is a sequence of KLV packets");
+
+  size_t elements = 0;
+  bool key_ok = false, length_ok = false, value_ok = false;
+  for ( size_t i = 0; i < packets.size(); ++i )
+    {
+      const ui8_t* key = &mxf[packets[i].key_at];
+      if ( ! is_gc_element_key(key) || key[12] != 0x16 )
+	continue;
+
+      // ST 382 Table 1: wave clip-wrapped element (02h)
+      key_ok = key[13] == 0x01 && key[14] == 0x02 && key[15] < 0x80;
+      // ST 382 6.5.5: 8-byte BER long form (87h) for clip wrapping
+      length_ok = packets[i].length_size == 8 && mxf[packets[i].key_at + 16] == 0x87 && packets[i].length == data_len;
+      // ST 382 6.5.6: the element value is the complete wave audio data
+      value_ok = length_ok && memcmp(&mxf[packets[i].value_at], &wav[data_at], data_len) == 0;
+      ++elements;
+    }
+
+  check(elements == 1, "as-02 wav: one clip-wrapped sound element");
+  check(key_ok, "as-02 wav: element key bytes 13-16 (ST 382 Table 1, clip)");
+  check(length_ok, "as-02 wav: element length is 87h plus 7 bytes (ST 382 6.5.5)");
+  check(value_ok, "as-02 wav: element value is the complete wave data (ST 382 6.5.6)");
+  remove(out.c_str());
+}
+#endif
+
 int
 main()
 {
   check_wav_elements();
   check_mpeg_elements();
+#ifdef TEST_AS_02
+  check_as02_wav_clip();
+#endif
 
   if ( s_failures )
     {
