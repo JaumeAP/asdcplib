@@ -332,10 +332,12 @@ class MyPictureDescriptor : public JP2K::PictureDescriptor
 
 	//
 	JP2K::CodingStyleDefault_t coding_style_default;
+	memset(&coding_style_default, 0, sizeof(coding_style_default));
 
+	// the length comes from the file: copy no more than the struct holds
 	memcpy(&coding_style_default,
 	       m_JP2KSubDescriptor->CodingStyleDefault.const_get().RoData(),
-	       m_JP2KSubDescriptor->CodingStyleDefault.const_get().Length());
+	       std::min<ui32_t>(m_JP2KSubDescriptor->CodingStyleDefault.const_get().Length(), sizeof(coding_style_default)));
 
 	fprintf(stream, "               Scod: %hhu\n", coding_style_default.Scod);
 	fprintf(stream, "   ProgressionOrder: %hhu\n", coding_style_default.SGcod.ProgressionOrder);

@@ -178,6 +178,7 @@ test_eklv()
   FrameBuffer ct2;
   check(read_eklv(bad, (ui32_t)bad.size(), ct2) == RESULT_FORMAT, "EKLV: PlaintextOffset > SourceLength is rejected");
 
+#ifdef HAVE_OPENSSL
   // HMAC file, no integrity pack, decrypted without the HMAC test: upstream decrypts it, so the
   // length check passes (the made-up ESV then fails its check value, not the length)
   byte_t key[KeyLen];
@@ -187,6 +188,7 @@ test_eklv()
   FrameBuffer ct3;
   check(read_eklv(good, (ui32_t)good.size(), ct3, &ctx, true) == RESULT_CHECKFAIL,
 	"EKLV: decrypting without the HMAC test does not need the integrity pack");
+#endif
 }
 
 static void
@@ -397,6 +399,7 @@ test_j2k_desc()
   check( ! read_caps.Unarchive(&reader), "J2K capabilities: more than MaxCapabilities Ccap values is rejected");
 }
 
+#ifdef HAVE_OPENSSL
 static void
 test_intpack()
 {
@@ -422,6 +425,7 @@ test_intpack()
   IntegrityPack pack;
   check(pack.TestValues(fb, asset_id, 7, &hmac) == RESULT_HMACFAIL, "Integrity pack: HMAC past the frame is rejected");
 }
+#endif
 
 // with an argument (eklv, stringvector, aiff, wav, aces, j2kcap, j2kdesc, intpack) runs only that test
 int
@@ -435,7 +439,9 @@ main(int argc, const char** argv)
   if ( ! only || strcmp(only, "aces") == 0 ) test_aces();
   if ( ! only || strcmp(only, "j2kcap") == 0 ) test_j2k_cap();
   if ( ! only || strcmp(only, "j2kdesc") == 0 ) test_j2k_desc();
+#ifdef HAVE_OPENSSL
   if ( ! only || strcmp(only, "intpack") == 0 ) test_intpack();
+#endif
 
   if ( s_failures )
     {
