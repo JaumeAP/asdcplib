@@ -1215,9 +1215,9 @@
           "code": "src/AS_DCP_MPEG2.cpp:646, src/AS_DCP_MPEG2.cpp:647, src/AS_DCP_MPEG2.cpp:648",
           "id": "ST381-1-22",
           "quote": "then bit 3 of the flags shall be set, and this property shall be clipped to the maximum value which can be represented",
-          "reason": "An offset outside the 8-bit range is clipped and flag bit 3 is set. Not exercised by a test (needs a GOP of more than 127 frames)",
+          "reason": "Offsets are cast to i8_t and wrap; bit 3 is never set. Left as CineCert writes it: FrameType() (AS_DCP_MPEG2.cpp:286) and the index dump (Index.cpp:267) decode the picture type with Flags & 0x0f, so a set bit 3 would make CineCert's readers report P and B frames as I",
           "requirement": "A.2: out-of-range Temporal Offset or Key Frame Offset sets bit 3 and clips the value",
-          "status": "partly met",
+          "status": "not met",
           "test": "-"
         },
         {
@@ -1356,7 +1356,7 @@
           "test": "-"
         },
         {
-          "code": "src/PCM_Parser.cpp:119, src/PCM_Parser.cpp:174, src/Wav.cpp:336, src/Wav.cpp:338",
+          "code": "src/PCM_Parser.cpp:131, src/PCM_Parser.cpp:197, src/Wav.cpp:336, src/Wav.cpp:338",
           "id": "ST382-07",
           "quote": "stored as a little-endian integer (least significant byte first)",
           "reason": "",
@@ -1365,7 +1365,7 @@
           "test": "src/aiff-parser-test.cpp::main"
         },
         {
-          "code": "src/PCM_Parser.cpp:174, src/AS_DCP_PCM.cpp:641",
+          "code": "src/PCM_Parser.cpp:179, src/AS_DCP_PCM.cpp:641",
           "id": "ST382-08",
           "quote": "Data shall be aligned to the most significant bit, and unused bits shall be set to zero.",
           "reason": "Sample bytes are not modified or checked: alignment, zero padding and channel order are whatever the input file has (RIFF PCM already satisfies this). No validation, no test",
@@ -1419,16 +1419,16 @@
           "test": "-"
         },
         {
-          "code": "src/Wav.cpp:162, src/Wav.cpp:175, src/Wav.cpp:192",
+          "code": "src/Wav.cpp:164, src/Wav.cpp:177, src/Wav.cpp:196",
           "id": "ST382-14",
           "quote": "A minimum implementation shall map all of the RIFF chunks that are required by the AES31-2 specification.",
-          "reason": "The fmt and data chunks are parsed; every other chunk is skipped without a message (Wav.cpp:192-195). fmt and data are the chunks needed for plain WAV; bext for BWF is dropped, see ST382-19",
+          "reason": "The fmt and data chunks are parsed; every other chunk is skipped without a message (Wav.cpp:194-197). fmt and data are the chunks needed for plain WAV; bext for BWF is dropped, see ST382-19",
           "requirement": "7.1: a minimum implementation maps every RIFF chunk AES31-2 requires",
           "status": "partly met",
           "test": "-"
         },
         {
-          "code": "src/AS_DCP_PCM.cpp:44, src/AS_DCP_PCM.cpp:47, src/Wav.cpp:56, src/Wav.cpp:185",
+          "code": "src/AS_DCP_PCM.cpp:44, src/AS_DCP_PCM.cpp:47, src/Wav.cpp:56, src/Wav.cpp:187",
           "id": "ST382-15",
           "quote": "For MXF, the parameters in Table 2 are carried as individual items in the Wave Audio Essence Descriptor set.",
           "reason": "nChannels, nSamplesPerSec, nAvgBytesPerSec, nBlockAlign, nBitsPerSample go to ChannelCount, AudioSamplingRate, AvgBps, BlockAlign, QuantizationBits (AS_DCP_PCM.cpp:50-53). Only WAVE_FORMAT_PCM and EXTENSIBLE are accepted (Wav.cpp:179); other wFormatTag values are refused, which matches the PCM-only scope. AudioSamplingRate is rounded to an integer rate (Wav.cpp:63). Test not run",
@@ -1437,7 +1437,7 @@
           "test": "-"
         },
         {
-          "code": "src/Wav.cpp:274, src/Wav.cpp:275, src/Wav.cpp:188, src/AS_DCP_PCM.cpp:52, src/AS_DCP_PCM.cpp:570",
+          "code": "src/Wav.cpp:276, src/Wav.cpp:190, src/AS_DCP_PCM.cpp:52, src/AS_DCP_PCM.cpp:570",
           "id": "ST382-16",
           "quote": "Specifies the block alignment of the data, in bytes.",
           "reason": "AIFF path: BlockAlign is channels x whole bytes (tested). The WAV path copies BlockAlign from the file without recomputing, and neither writer checks BlockAlign or AvgBps against channels and bits",
@@ -1464,10 +1464,10 @@
           "test": "-"
         },
         {
-          "code": "src/Wav.cpp:192, src/Wav.cpp:194",
+          "code": "src/Wav.cpp:194, src/Wav.cpp:196",
           "id": "ST382-19",
           "quote": "Where the <bext> chunk is present, the required parameters shall be mapped exactly to items within the file package set.",
-          "reason": "The bext chunk of a BWF input is skipped silently (Wav.cpp:192-195): no creation date, no TimeReference to Origin, no UMID, no coding history is carried. Applies only when the input is a BWF with a bext chunk (clause 7 is conditional on BWF metadata being available)",
+          "reason": "The bext chunk of a BWF input is skipped silently (Wav.cpp:194-197): no creation date, no TimeReference to Origin, no UMID, no coding history is carried. Applies only when the input is a BWF with a bext chunk (clause 7 is conditional on BWF metadata being available)",
           "requirement": "7.3, Table 3: when a bext chunk is present its required parameters (dates, time reference to track Origin, UMID, coding history) are mapped",
           "status": "not met",
           "test": "-"
@@ -1485,7 +1485,7 @@
           "code": "src/Metadata.h:443",
           "id": "ST382-21",
           "quote": "MXF encoders shall preserve the coding history field of the <bext> chunk and all of the fields of the <qlty> chunk",
-          "reason": "No Wave Audio Physical Descriptor, no Unknown Chunk set and no qlty properties exist in Metadata.\\* or MDD.cpp. Chunks are dropped (Wav.cpp:192-195). Applies only to BWF input carrying those chunks; carrying unknown chunks is a \"should\"",
+          "reason": "No Wave Audio Physical Descriptor, no Unknown Chunk set and no qlty properties exist in Metadata.\\* or MDD.cpp. Chunks are dropped (Wav.cpp:194-197). Applies only to BWF input carrying those chunks; carrying unknown chunks is a \"should\"",
           "requirement": "7.4.2, A.3, A.4: bext coding history and qlty fields kept in a Wave Audio Physical Descriptor; unknown chunks in Unknown Chunk sets",
           "status": "not met",
           "test": "-"

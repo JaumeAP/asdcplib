@@ -20,7 +20,7 @@ A snapshot taken when this file was last edited; `docs/conformance/matrix.json`,
 | Standard    | met | partly met | not met | not applicable | unverified |
 | ----------- | --- | ---------- | ------- | -------------- | ---------- |
 | ST 377-1    | 4   | 46         | 8       | 2              | 0          |
-| ST 377-4    | 0   | 23         | 3       | 2              | 0          |
+| ST 377-4    | 1   | 23         | 2       | 2              | 0          |
 | ST 379-1    | 5   | 14         | 2       | 1              | 0          |
 | ST 381-1    | 4   | 18         | 5       | 3              | 0          |
 | ST 382      | 4   | 17         | 3       | 5              | 0          |
@@ -33,17 +33,17 @@ Most rows are `partly met` because no test checks them against the standard. `te
 
 ## 3. Group 1: fixable without changing what is written for DCP
 
-1. Short-form BER lengths are rejected on read (ST377-1-25, ST379-1-06): `src/KM_util.cpp:658` (`read_BER`), `src/KM_util.h:151` (`BER_length`), `src/KLV.cpp:101`; `src/h__Reader.cpp:212` also requires at least 4 bytes. Affects MXF written by other tools.
+1. Short-form BER lengths are rejected on read (ST377-1-25, ST379-1-06): `src/KM_util.cpp:658` (`read_BER`), `src/KM_util.h:151` (`BER_length`), `src/KLV.cpp:101`; `src/h__Reader.cpp:212` also requires at least 4 bytes. Affects MXF written by other tools. Not done, on purpose: see section 6.
 1. Local sets with 2-byte tags and BER lengths (key byte 6 = 0x13) cannot be read (ST377-1-27): `src/MXFTypes.cpp:467`.
-1. 20-bit audio: `CalcSampleSize` is `(bits/8) * channels` (`src/AS_DCP.h:904`, `src/AS_02.h:101`), giving 2 bytes instead of 3; `src/Wav.cpp:48` uses `(bits+7)/8` (ST382-06).
-1. AIFF input: big-endian samples are copied without a byte swap (`src/PCM_Parser.cpp:118-131, 173`), and `BlockAlign` is `sampleSize/8` without the channel count (`src/Wav.cpp:274`), so `AvgBps` is wrong too (ST382-07, ST382-16).
+1. 20-bit audio: `CalcSampleSize` is `(bits/8) * channels` (`src/AS_DCP.h:904`, `src/AS_02.h:101`), giving 2 bytes instead of 3; `src/Wav.cpp:48` uses `(bits+7)/8` (ST382-06). Done.
+1. AIFF input: big-endian samples are copied without a byte swap (`src/PCM_Parser.cpp:118-131, 173`), and `BlockAlign` is `sampleSize/8` without the channel count (`src/Wav.cpp:274`), so `AvgBps` is wrong too (ST382-07, ST382-16). Done (`aiff-parser-test`).
 1. WAV `WAVE_FORMAT_EXTENSIBLE`: the subformat GUID is not checked (`src/Wav.cpp:179`), so 32-bit float is wrapped as integer PCM without a warning.
 1. WAV header: the `data` chunk must start within the first 32 KiB (`MaxWavHeader`, `src/Wav.h:85`); a BWF with a large `bext`/`iXML` or padding fails.
 1. MCA configuration parser (`src/MXF.cpp`):
-   1. The last channel before `)` is not checked with `ul_is_an_mca_channel` (`src/MXF.cpp:1819-1838`), so `51(L,R,C,LFE,Ls,51)` writes a soundfield UL into a channel label (ST377-4-14).
-   1. `used_soundfields` is searched but never filled: a repeated group makes two soundfield group descriptors; a string ending in an open `51(` leaves an empty group (ST377-4-16).
+   1. The last channel before `)` is not checked with `ul_is_an_mca_channel` (`src/MXF.cpp:1819-1838`), so `51(L,R,C,LFE,Ls,51)` writes a soundfield UL into a channel label (ST377-4-14). Done (`mca-config-test`).
+   1. `used_soundfields` is searched but never filled: a repeated group makes two soundfield group descriptors; a string ending in an open `51(` leaves an empty group (ST377-4-16). The unclosed `51(` is done (`mca-config-test`); repeated groups stay supported on purpose.
    1. A GroupOfSoundfieldGroupsLabelSubDescriptor is never created.
-1. `src/MDD.cpp:1819` names the Rtrs UL `DCAudioChannel_Ltrs` (duplicate of line 1816); `src/MDD.h:624` expects `MDD_DCAudioChannel_Rtrs`.
+1. `src/MDD.cpp:1819` names the Rtrs UL `DCAudioChannel_Ltrs` (duplicate of line 1816); `src/MDD.h:624` expects `MDD_DCAudioChannel_Rtrs`. Done.
 1. ST 377-4 optional items 0x24 to 0x28 (Content Subtype, Content Differentiator, Spoken Language Attribute, Additional Spoken Languages and their attributes) are missing from `Metadata.h`/`MDD.cpp`; they are lost when a file is rewritten.
 1. IAB:
    1. `as-02-wrap-iab.cpp:434` hard-codes 48 kHz; a 96 kHz stream gets 48000 in its descriptor (ST2067-201-17).
@@ -82,35 +82,35 @@ Most rows are `partly met` because no test checks them against the standard. `te
 
 The DCP and IMF track files that asdcplib writes for valid input today are what current servers and validators accept, so these fixes must leave those bytes unchanged. Each item below only (a) makes the reader accept more valid files, (b) rejects or corrects input that today produces a broken file, or (c) changes a file only on an error path. To prove it, wrap the `tests/` fixtures before and after the fix and compare the MXF files byte for byte (except the random UUIDs and dates).
 
-Done so far (checked by wrapping the fixtures with untouched upstream and with the fork: only the version string differs outside the random fields): WAV chunk padding (`data` length exact, pad byte skipped after odd chunks; test `wav-header-test`), 20-bit `CalcSampleSize`, the `DCAudioChannel_Rtrs` name. Also done, each with a test and the same byte comparison against upstream: the MCA string parser (last channel must be a channel label, unclosed group rejected; `mca-config-test`), AIFF input (little-endian samples, BlockAlign with channels, pad byte; `aiff-parser-test`), MaxGOP and BPictureCount as Uint16 (`mpeg2-descriptor-test`). Not done: clipping the MPEG-2 index offsets with flag bit 3 (ST381-1-22), because CineCert's readers would then report P and B frames as I (see section 3). Not done, on purpose: short-form BER lengths (ST377-1-25, ST379-1-06) stay rejected as in CineCert's `asdcplib`, which the DCI Compliance Test Plan uses as its reference tool and which ST 382, 381-1 and 422 back for essence (4-byte long form); a more lenient validator could hide a failure CineCert's tools report. Not done: local sets with BER lengths (ST377-1-27) and the index table without the Primer (ST377-1-35), because a key with byte 6 = 0x13 is today kept as an unknown object and would be re-encoded on rewrite; BER writing for properties over 65535 bytes (ST377-1-26), which needs the other key. Every other item below is still open.
+Done so far (checked by wrapping the fixtures with untouched upstream and with the fork: only the version string differs outside the random fields): WAV chunk padding (`data` length exact, pad byte skipped after odd chunks; test `wav-header-test`), 20-bit `CalcSampleSize`, the `DCAudioChannel_Rtrs` name. Also done, each with a test and the same byte comparison against upstream: the MCA string parser (last channel must be a channel label, unclosed group rejected; `mca-config-test`), AIFF input (little-endian samples, BlockAlign with channels, pad byte; `aiff-parser-test`), MaxGOP and BPictureCount as Uint16 (`mpeg2-descriptor-test`). Not done: clipping the MPEG-2 index offsets with flag bit 3 (ST381-1-22), because CineCert's readers would then report P and B frames as I (see section 4). Not done, on purpose: short-form BER lengths (ST377-1-25, ST379-1-06) stay rejected as in CineCert's `asdcplib`, which the DCI Compliance Test Plan uses as its reference tool and which ST 382, 381-1 and 422 back for essence (4-byte long form); a more lenient validator could hide a failure CineCert's tools report. Not done: local sets with BER lengths (ST377-1-27) and the index table without the Primer (ST377-1-35), because a key with byte 6 = 0x13 is today kept as an unknown object and would be re-encoded on rewrite; BER writing for properties over 65535 bytes (ST377-1-26), which needs the other key. In the lists below, items without a Done or Not done note are still open.
 
 Reader only (written files unchanged):
 
-1. Accept short-form BER lengths (`src/KM_util.cpp:658`, `src/KM_util.h:151`, `src/KLV.cpp:101`, `src/h__Reader.cpp:212`) (ST377-1-25, ST379-1-06).
-1. Accept local sets with BER lengths, key byte 6 = 0x13 (`src/MXFTypes.cpp:467`) (ST377-1-27).
+1. Accept short-form BER lengths (`src/KM_util.cpp:658`, `src/KM_util.h:151`, `src/KLV.cpp:101`, `src/h__Reader.cpp:212`) (ST377-1-25, ST379-1-06). Not done, on purpose: CineCert's tools are the reference.
+1. Accept local sets with BER lengths, key byte 6 = 0x13 (`src/MXFTypes.cpp:467`) (ST377-1-27). Not done: see above.
 1. Find the footer through the Random Index Pack when the header's FooterPartition is 0 (ST377-1-11).
 1. Treat the version-1 Fill key as fill (ST377-1-23).
 1. Recognise the OP-Atom label with byte 14 = 01h to 03h (ST390-14).
 1. Read the MPEG-2 frame type from flag bits 1,0 as `FrameType()` does (`src/AS_DCP_MPEG2.cpp:309`) (ST381-1-21).
-1. Parse the index table with its static local tags instead of the Primer (ST377-1-35).
+1. Parse the index table with its static local tags instead of the Primer (ST377-1-35). Not done: see above.
 1. Keep the ST 377-4 optional items 0x24 to 0x28 when a file is read and rewritten: dictionary entries only, written only when present (ST377-4-07).
 1. IAB `ReadFrame`: set the size of a zero-length frame, and check PreambleTag 0x01 and IAFrameTag 0x02 (`src/AS_02_IAB.cpp:654-660`); valid frames always carry both tags.
 1. `as-02-unwrap`: keep the fallback frame count when ContainerDuration is absent (`src/as-02-unwrap.cpp:1028-1060`).
 
 Input that today produces a broken file or an error (valid input unchanged):
 
-1. 20-bit audio: `CalcSampleSize` with `(bits + 7) / 8` (`src/AS_DCP.h:904`, `src/AS_02.h:101`); 16-bit and 24-bit give the same value (ST382-06).
-1. AIFF: swap the big-endian samples and multiply BlockAlign by the channel count (`src/PCM_Parser.cpp`, `src/Wav.cpp:274`) (ST382-07, ST382-16).
+1. 20-bit audio: `CalcSampleSize` with `(bits + 7) / 8` (`src/AS_DCP.h:904`, `src/AS_02.h:101`); 16-bit and 24-bit give the same value (ST382-06). Done.
+1. AIFF: swap the big-endian samples and multiply BlockAlign by the channel count (`src/PCM_Parser.cpp`, `src/Wav.cpp:274`) (ST382-07, ST382-16). Done.
 1. WAV EXTENSIBLE: reject a subformat other than integer PCM (`src/Wav.cpp:179`).
 1. WAV: find the `data` chunk past the first 32 KiB (`MaxWavHeader`, `src/Wav.h:85`).
 1. MPEG-2 input: accept a GOP header without a preceding sequence header (`src/MPEG2_Parser.cpp:154-157`) (ST381-1-04).
-1. MCA configuration strings: check the last channel before `)`, reject a repeated soundfield group and an unclosed `51(` (`src/MXF.cpp:1819-1838`) (ST377-4-14, ST377-4-16). Valid strings give the same labels.
-1. `src/MDD.cpp:1819`: rename the Rtrs entry from `DCAudioChannel_Ltrs` to `DCAudioChannel_Rtrs`. The label is looked up by index (`MDD_DCAudioChannel_Rtrs`), so the UL written is already right; only the name shown in dumps and name lookups changes.
+1. MCA configuration strings: check the last channel before `)`, reject a repeated soundfield group and an unclosed `51(` (`src/MXF.cpp:1819-1838`) (ST377-4-14, ST377-4-16). Valid strings give the same labels. Done, except the repeated group, which stays supported.
+1. `src/MDD.cpp:1819`: rename the Rtrs entry from `DCAudioChannel_Ltrs` to `DCAudioChannel_Rtrs`. The label is looked up by index (`MDD_DCAudioChannel_Rtrs`), so the UL written is already right; only the name shown in dumps and name lookups changes. Done.
 1. `as-02-wrap-iab`: read the sample rate from the stream instead of 48 kHz (`as-02-wrap-iab.cpp:434`); 48 kHz streams are unchanged (ST2067-201-17).
 1. `as-02-wrap-iab -m`: reject values above 65535 instead of truncating them.
 1. Primer: fail instead of wrapping dynamic local tags past 256 entries (ST377-1-34).
 1. Header metadata: pad a gap under 20 bytes instead of returning `RESULT_FAIL` (ST377-1-22).
-1. Local sets: use BER lengths for a property over 65535 bytes, which today fails with `RESULT_KLV_CODING` (`src/MXFTypes.cpp:635`) (ST377-1-26).
+1. Local sets: use BER lengths for a property over 65535 bytes, which today fails with `RESULT_KLV_CODING` (`src/MXFTypes.cpp:635`) (ST377-1-26). Not done: see above.
 
 Only on an error path:
 
@@ -119,6 +119,8 @@ Only on an error path:
 Changes the bytes of files written today, so not in this list: the ST 377-1:2004 version numbers, the two essence container entries (`GCMULTI`), the Interop default label set, the `chFSKSync` symbol, the spoken language on LFE and FSK, the MPEG-2 container label byte 16, Temporal Offset and index flags, the encrypted essence container list, BWF metadata (`bext`, peak envelope, physical descriptor), the IAB empty language item and the missing IAB "should" properties, MCAChannelID on the soundfield subdescriptor, and index slice offsets.
 
 ## 7. Other notes
+
+1. JPEG 2000 CPF, PRF and CAP accessors (`src/JP2K.h`, `pcpf`, `pprf`, `ccap`) step 4 bytes per 16-bit value (`2 * (i - 1)` on a 16-bit pointer, kept byte for byte when the reads moved to `Kumu::cp2i`): for N >= 2 they read past the values, and `ccap(0)` (`src/JP2K_Codestream_Parser.cpp:198`) reads the high half of Pcap. Same in upstream.
 
 1. Audio file access: asdcplib reads WAV, RF64 and AIFF with its own parser (`src/Wav.cpp`, `src/PCM_Parser.cpp`) over Kumu's POSIX file I/O (`KM_fileio`); no libsndfile, no AudioToolbox. The CoreFoundation and CoreServices frameworks are linked only for Xerces-C. Only integer PCM (format 1 and EXTENSIBLE) is accepted; BWF is read as plain WAV.
 1. Crypto library: upstream builds and tests with OpenSSL (Ubuntu system package in CI; CMake looks for `crypto`/`libeay32`). LibreSSL is only mentioned in `CHANGES` as an alternative and is never tested. The fork builds with OpenSSL 4.1.1 (macOS) and the system OpenSSL (CI). The LibreSSL fallback in `m4/ax_lib_openssl.m4` only skips the version check.
