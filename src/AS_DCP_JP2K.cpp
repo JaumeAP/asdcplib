@@ -432,8 +432,7 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
     }
 
   // The fixed-size PDesc fields below are filled from file data: reject lengths that do not fit.
-  if ( EssenceSubDescriptor.CodingStyleDefault.const_get().Length() > sizeof(CodingStyleDefault_t)
-       || EssenceSubDescriptor.QuantizationDefault.const_get().Length() > 1 + JP2K::MaxDefaults
+  if ( EssenceSubDescriptor.QuantizationDefault.const_get().Length() > 1 + JP2K::MaxDefaults
        || ( ! EssenceSubDescriptor.J2KProfile.empty()
 	    && EssenceSubDescriptor.J2KProfile.const_get().size() > JP2K::MaxPRFN )
        || ( ! EssenceSubDescriptor.J2KCorrespondingProfile.empty()
@@ -444,10 +443,11 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
     }
 
   // CodingStyleDefault
+  // a legal value can be 43 bytes (NL=32 with user-defined precincts); the 43rd byte has no field
   memset(&PDesc.CodingStyleDefault, 0, sizeof(CodingStyleDefault_t));
   memcpy(&PDesc.CodingStyleDefault,
 	 EssenceSubDescriptor.CodingStyleDefault.const_get().RoData(),
-	 EssenceSubDescriptor.CodingStyleDefault.const_get().Length());
+	 std::min<ui32_t>(EssenceSubDescriptor.CodingStyleDefault.const_get().Length(), sizeof(CodingStyleDefault_t)));
 
   // QuantizationDefault
   memset(&PDesc.QuantizationDefault, 0, sizeof(QuantizationDefault_t));

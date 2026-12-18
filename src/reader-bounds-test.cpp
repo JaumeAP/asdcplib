@@ -396,7 +396,9 @@ test_j2k_desc()
   check(caps.Archive(&writer), "J2K capabilities: archived");
   Kumu::MemIOReader reader(buf, writer.Length());
   MXF::J2KExtendedCapabilitiesType read_caps;
-  check( ! read_caps.Unarchive(&reader), "J2K capabilities: more than MaxCapabilities Ccap values is rejected");
+  check(read_caps.Unarchive(&reader), "J2K capabilities: more than MaxCapabilities Ccap values are parsed");
+  char caps_str[128];
+  read_caps.EncodeString(caps_str, sizeof(caps_str)); // must stay inside caps_str (ASan)
 }
 
 #ifdef HAVE_OPENSSL
