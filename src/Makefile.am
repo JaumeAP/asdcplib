@@ -339,7 +339,7 @@ check_PROGRAMS += fips-186-rng-test
 TESTS += $(TEST_SHELL_FILES_OPENSSL)
 endif
 
-# regression test for AS_02 IAB ReadFrame buffer growth
+# regression test for AS_02 IAB ReadFrame buffer growth and out-of-range lengths
 if USE_AS_02
 check_PROGRAMS += as-02-iab-readframe-test
 as_02_iab_readframe_test_SOURCES = as-02-iab-readframe-test.cpp

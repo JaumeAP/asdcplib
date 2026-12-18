@@ -33,7 +33,9 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
   ReadFrame(ui32_t, Frame&) starts from an empty buffer and grows it while it
   reads the preamble and the frame, so this fails if the bytes already read are
-  lost when the buffer is reallocated.
+  lost when the buffer is reallocated. It also writes frames with huge length
+  fields and checks that ReadFrame rejects a frame size above 0xffffffff with
+  RESULT_FORMAT.
 */
 
 #include <AS_02_IAB.h>
@@ -81,26 +83,36 @@ main(int argc, const char** argv)
   frames.push_back(make_frame(2, 300, 5000));  // larger than the first, so the buffer grows again
   frames.push_back(make_frame(3, 0, 7));       // no preamble payload
 
-  // Frames whose length fields would wrap the ui32_t frame size: ReadFrame must
-  // reject them with RESULT_FORMAT instead of reading past the buffer.
-  // Only the headers and a few payload bytes are written.
-  std::vector<std::vector<ui8_t> > bad_frames;
-  {
-    std::vector<ui8_t> bad = make_frame(4, 0, 0);
-    bad[1] = 0xff; bad[2] = 0xff; bad[3] = 0xff; bad[4] = 0xfc;  // preamble length 0xfffffffc
-    bad.insert(bad.end(), 8, 0x55);
-    bad_frames.push_back(bad);
-  }
-  {
-    std::vector<ui8_t> bad = make_frame(5, 0, 0);
-    bad[6] = 0xff; bad[7] = 0xff; bad[8] = 0xff; bad[9] = 0xff;  // IA frame length 0xffffffff
-    bad.insert(bad.end(), 8, 0x55);
-    bad_frames.push_back(bad);
-  }
+  // Frames with huge length fields. Only the two headers and a few payload bytes
+  // are written. A total frame size of 5 + preamble + 5 + frame above 0xffffffff
+  // must be rejected with RESULT_FORMAT; a size of exactly 0xffffffff is in range
+  // and, read into a small fixed buffer, must fail with RESULT_SMALLBUF.
+  // small_buffer selects ReadFrame(ui32_t, FrameBuffer&) with a 64-byte buffer,
+  // so the in-range cases never try to allocate 4 GB.
+  struct BadFrame { ui32_t preamble_len; ui32_t frame_len; bool small_buffer; Result_t expected; };
+  const BadFrame bad_frames[] = {
+    { 0xfffffffc, 0,          false, RESULT_FORMAT },
+    { 0,          0xffffffff, false, RESULT_FORMAT },
+    { 0xfffffff5, 0,          true,  RESULT_SMALLBUF },  // 5 + 0xfffffff5 + 5 == 0xffffffff
+    { 0xfffffff6, 0,          true,  RESULT_FORMAT },
+    { 0,          0xfffffff5, true,  RESULT_SMALLBUF },  // 10 + 0xfffffff5 == 0xffffffff
+    { 0,          0xfffffff6, true,  RESULT_FORMAT },
+  };
+  const size_t bad_count = sizeof(bad_frames) / sizeof(bad_frames[0]);
 
   // write
   std::vector<std::vector<ui8_t> > written(frames);
-  written.insert(written.end(), bad_frames.begin(), bad_frames.end());
+  for ( size_t i = 0; i < bad_count; ++i )
+    {
+      std::vector<ui8_t> bad = make_frame(0, 0, 0);
+      for ( int k = 0; k < 4; ++k )
+        {
+          bad[1 + k] = (bad_frames[i].preamble_len >> (24 - 8 * k)) & 0xff;
+          bad[6 + k] = (bad_frames[i].frame_len >> (24 - 8 * k)) & 0xff;
+        }
+      bad.insert(bad.end(), 8, 0x55);
+      written.push_back(bad);
+    }
   {
     AS_02::IAB::MXFWriter writer;
     WriterInfo info;
@@ -162,14 +174,27 @@ main(int argc, const char** argv)
         }
     }
 
-  for ( size_t i = frames.size(); i < written.size(); ++i )
+  for ( size_t i = 0; i < bad_count; ++i )
     {
-      AS_02::IAB::MXFReader::Frame frame;
-      result = reader.ReadFrame(static_cast<ui32_t>(i), frame);
+      const ui32_t frame_number = static_cast<ui32_t>(frames.size() + i);
 
-      if ( result != RESULT_FORMAT )
+      if ( bad_frames[i].small_buffer )
         {
-          fprintf(stderr, "Frame %zu: length out of range, expected RESULT_FORMAT, got: %s\n", i, result.Message());
+          ASDCP::FrameBuffer buffer;
+          buffer.Capacity(64);
+          result = reader.ReadFrame(frame_number, buffer);
+        }
+      else
+        {
+          AS_02::IAB::MXFReader::Frame frame;
+          result = reader.ReadFrame(frame_number, frame);
+        }
+
+      if ( result != bad_frames[i].expected )
+        {
+          fprintf(stderr, "Frame %u: preamble length 0x%08x, frame length 0x%08x: expected %s, got %s\n",
+                  frame_number, bad_frames[i].preamble_len, bad_frames[i].frame_len,
+                  bad_frames[i].expected.Label(), result.Label());
           ++failures;
         }
     }
