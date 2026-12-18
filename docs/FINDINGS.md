@@ -120,7 +120,5 @@ Changes the bytes of files written today, so not in this list: the ST 377-1:2004
 
 ## 7. Other notes
 
-1. JPEG 2000 CPF, PRF and CAP accessors (`src/JP2K.h`, `pcpf`, `pprf`, `ccap`) step 4 bytes per 16-bit value (`2 * (i - 1)` on a 16-bit pointer, kept byte for byte when the reads moved to `Kumu::cp2i`): for N >= 2 they read past the values, and `ccap(0)` (`src/JP2K_Codestream_Parser.cpp:198`) reads the high half of Pcap. Same in upstream.
-
 1. Audio file access: asdcplib reads WAV, RF64 and AIFF with its own parser (`src/Wav.cpp`, `src/PCM_Parser.cpp`) over Kumu's POSIX file I/O (`KM_fileio`); no libsndfile, no AudioToolbox. The CoreFoundation and CoreServices frameworks are linked only for Xerces-C. Only integer PCM (format 1 and EXTENSIBLE) is accepted; BWF is read as plain WAV.
 1. Crypto library: upstream builds and tests with OpenSSL (Ubuntu system package in CI; CMake looks for `crypto`/`libeay32`). LibreSSL is only mentioned in `CHANGES` as an alternative and is never tested. The fork builds with OpenSSL 4.1.1 (macOS) and the system OpenSSL (CI). The LibreSSL fallback in `m4/ax_lib_openssl.m4` only skips the version check.
