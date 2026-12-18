@@ -1,6 +1,5 @@
 /*
-Copyright (c) 2011-2021, Robert Scheler, Heiko Sparenberg Fraunhofer IIS,
-John Hurst, Pierre-Anthony Lemieux
+Copyright (c) 2026, Jaume Puig
 
 All rights reserved.
 

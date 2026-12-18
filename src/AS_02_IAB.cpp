@@ -528,7 +528,7 @@ Result_t AS_02::IAB::MXFReader::GetFrameCount(ui32_t& frameCount) const {
 namespace {
   // Grows frame to at least size bytes, keeping the first used bytes already read
   // into it: FrameBuffer::Capacity() does not preserve the contents when it reallocates.
-  bool checkFrameCapacity(ASDCP::FrameBuffer& frame, size_t size, ui32_t used, bool reallocate_if_needed) {
+  bool ensureFrameCapacity(ASDCP::FrameBuffer& frame, size_t size, ui32_t used, bool reallocate_if_needed) {
 
     if (frame.Capacity() < size) {
       if (!reallocate_if_needed) {
@@ -581,7 +581,7 @@ namespace {
 
     ui32_t buffer_offset = 0;
 
-    if (!checkFrameCapacity(frame, preambleTLLen, buffer_offset, reallocate_if_needed)) {
+    if (!ensureFrameCapacity(frame, preambleTLLen, buffer_offset, reallocate_if_needed)) {
         return RESULT_SMALLBUF;
     }
 
@@ -603,7 +603,7 @@ namespace {
 
     if (preambleLen > 0) {
 
-      if (!checkFrameCapacity(frame, preambleTLLen + preambleLen, buffer_offset, reallocate_if_needed)) {
+      if (!ensureFrameCapacity(frame, preambleTLLen + preambleLen, buffer_offset, reallocate_if_needed)) {
         return RESULT_SMALLBUF;
       }
 
@@ -620,7 +620,7 @@ namespace {
 
     /* read the IA Frame info */
 
-    if (!checkFrameCapacity(frame,  preambleTLLen + preambleLen + frameTLLen, buffer_offset, reallocate_if_needed)) {
+    if (!ensureFrameCapacity(frame,  preambleTLLen + preambleLen + frameTLLen, buffer_offset, reallocate_if_needed)) {
       return RESULT_SMALLBUF;
     }
 
@@ -642,7 +642,7 @@ namespace {
 
     if (frameLen > 0) {
 
-      if (!checkFrameCapacity(frame, preambleTLLen + preambleLen + frameTLLen + frameLen, buffer_offset, reallocate_if_needed)) {
+      if (!ensureFrameCapacity(frame, preambleTLLen + preambleLen + frameTLLen + frameLen, buffer_offset, reallocate_if_needed)) {
         return RESULT_SMALLBUF;
       }
       frame.Size(preambleTLLen + preambleLen + frameTLLen + frameLen);
