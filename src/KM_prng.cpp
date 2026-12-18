@@ -39,7 +39,6 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #ifdef HAVE_OPENSSL
 # define ENABLE_FIPS_186
-# include <openssl/sha.h>
 # include <openssl/bn.h>
 #endif // HAVE_OPENSSL
 
@@ -210,7 +209,7 @@ Kumu::FortunaRNG::FillRandom(Kumu::ByteString& Buffer)
 void
 Kumu::Gen_FIPS_186_Value(const byte_t* key, ui32_t key_size, byte_t* out_buf, ui32_t out_buf_len)
 {
-  byte_t sha_buf[SHA_DIGEST_LENGTH];
+  byte_t sha_buf[SHA1_DIGEST_LENGTH];
   ui32_t const xkey_len = 64; // 512/8
   byte_t xkey[xkey_len];
   BN_CTX* ctx1 = BN_CTX_new(); // used by BN_* functions
@@ -223,8 +222,8 @@ Kumu::Gen_FIPS_186_Value(const byte_t* key, ui32_t key_size, byte_t* out_buf, ui
   memset(xkey, 0, xkey_len);
   memcpy(xkey, key, xmin<ui32_t>(key_size, xkey_len));
 
-  if ( key_size < SHA_DIGEST_LENGTH )
-    key_size = SHA_DIGEST_LENGTH; // pad short key ( b < 160 )
+  if ( key_size < SHA1_DIGEST_LENGTH )
+    key_size = SHA1_DIGEST_LENGTH; // pad short key ( b < 160 )
 
   // create the 2^b constant
   BIGNUM *c_2powb = BN_new();
@@ -240,25 +239,23 @@ Kumu::Gen_FIPS_186_Value(const byte_t* key, ui32_t key_size, byte_t* out_buf, ui
 
   for (;;)
     {
-      SHA_CTX SHA;
+      SHA1_CTX SHA;
 
-      // step c -- x = G(t,xkey)
+      // step c -- x = G(t,xkey): the SHA-1 compression of one 64-byte block, no padding,
+      // so the state is read after the block is processed instead of calling SHA1_Final
       SHA1_Init(&SHA); // set t
       SHA1_Update(&SHA, xkey, xkey_len);
 
       ui32_t* buf_p = (ui32_t*)sha_buf;
-      *buf_p++ = KM_i32_BE(SHA.h0);
-      *buf_p++ = KM_i32_BE(SHA.h1);
-      *buf_p++ = KM_i32_BE(SHA.h2);
-      *buf_p++ = KM_i32_BE(SHA.h3);
-      *buf_p++ = KM_i32_BE(SHA.h4);
-      memcpy(out_buf, sha_buf, xmin<ui32_t>(out_buf_len, SHA_DIGEST_LENGTH));
+      for ( ui32_t i = 0; i < 5; ++i )
+	*buf_p++ = KM_i32_BE(SHA.state[i]);
+      memcpy(out_buf, sha_buf, xmin<ui32_t>(out_buf_len, SHA1_DIGEST_LENGTH));
 
-      if ( out_buf_len <= SHA_DIGEST_LENGTH )
+      if ( out_buf_len <= SHA1_DIGEST_LENGTH )
 	break;
 
-      out_buf_len -= SHA_DIGEST_LENGTH;
-      out_buf += SHA_DIGEST_LENGTH;
+      out_buf_len -= SHA1_DIGEST_LENGTH;
+      out_buf += SHA1_DIGEST_LENGTH;
 
       // step d -- XKEY = (1 + XKEY + x) mod 2^b
       BIGNUM *bn_tmp = BN_new();
@@ -269,7 +266,7 @@ Kumu::Gen_FIPS_186_Value(const byte_t* key, ui32_t key_size, byte_t* out_buf, ui
       assert(bn_x_n);
 
       BN_bin2bn(xkey, key_size, bn_xkey);
-      BN_bin2bn(sha_buf, SHA_DIGEST_LENGTH, bn_x_n);
+      BN_bin2bn(sha_buf, SHA1_DIGEST_LENGTH, bn_x_n);
       BN_add_word(bn_xkey, 1);            // xkey += 1
       BN_add(bn_tmp, bn_xkey, bn_x_n);       // xkey += x
       BN_mod(bn_xkey, bn_tmp, c_2powb, ctx1);  // xkey = xkey mod (2^b)

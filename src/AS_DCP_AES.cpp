@@ -34,14 +34,12 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <AS_DCP.h>
 #include <KM_log.h>
 #include <KM_prng.h>
+#include <KM_sha1.h>
 using Kumu::DefaultLogSink;
 
 using namespace ASDCP;
-const int KEY_SIZE_BITS = 128;
 
-#include <openssl/aes.h>
-#include <openssl/sha.h>
-#include <openssl/bn.h>
+#include <openssl/evp.h>
 #include <openssl/err.h>
 
 
@@ -55,12 +53,50 @@ print_ssl_error()
 
 //------------------------------------------------------------------------------------------
 
-class ASDCP::AESEncContext::h__AESContext : public AES_KEY
+// AES-128-CBC through EVP, without padding. The IV carried from one call to the next is
+// kept in m_IVec and given to EVP on each call, so a sequence of calls produces the same
+// chain as one call over the whole buffer.
+class h__EVPCipher
 {
+  ASDCP_NO_COPY_CONSTRUCT(h__EVPCipher);
+
 public:
+  EVP_CIPHER_CTX* m_Ctx;
   Kumu::SymmetricKey m_KeyBuf;
   byte_t m_IVec[CBC_BLOCK_SIZE];
+
+  h__EVPCipher() : m_Ctx(EVP_CIPHER_CTX_new()) { memset(m_IVec, 0, CBC_BLOCK_SIZE); }
+  ~h__EVPCipher() { EVP_CIPHER_CTX_free(m_Ctx); }
+
+  bool InitKey(const byte_t* key, int encrypt)
+  {
+    m_KeyBuf.Set(key);
+    return m_Ctx != 0
+      && EVP_CipherInit_ex(m_Ctx, EVP_aes_128_cbc(), 0, m_KeyBuf.Value(), 0, encrypt) == 1
+      && EVP_CIPHER_CTX_set_padding(m_Ctx, 0) == 1;
+  }
+
+  // in and out may be the same buffer; size is a multiple of CBC_BLOCK_SIZE
+  bool Run(const byte_t* in, byte_t* out, ui32_t size, bool encrypt)
+  {
+    byte_t next_iv[CBC_BLOCK_SIZE];
+    // the next IV is the last ciphertext block: the input when decrypting, read before
+    // an in-place call overwrites it
+    if ( ! encrypt )
+      memcpy(next_iv, in + size - CBC_BLOCK_SIZE, CBC_BLOCK_SIZE);
+
+    int out_len = 0;
+    if ( EVP_CipherInit_ex(m_Ctx, 0, 0, 0, m_IVec, -1) != 1
+	 || EVP_CipherUpdate(m_Ctx, out, &out_len, in, size) != 1
+	 || out_len != (int)size )
+      return false;
+
+    memcpy(m_IVec, encrypt ? out + size - CBC_BLOCK_SIZE : next_iv, CBC_BLOCK_SIZE);
+    return true;
+  }
 };
+
+class ASDCP::AESEncContext::h__AESContext : public h__EVPCipher {};
 
 
 ASDCP::AESEncContext::AESEncContext()  {}
@@ -77,9 +113,8 @@ ASDCP::AESEncContext::InitKey(const byte_t* key)
     return RESULT_INIT;
 
   m_Context = new h__AESContext;
-  m_Context->m_KeyBuf.Set(key);
 
-  if ( AES_set_encrypt_key(m_Context->m_KeyBuf.Value(), KEY_SIZE_BITS, m_Context) )
+  if ( ! m_Context->InitKey(key, 1) )
     {
       print_ssl_error();
       return RESULT_CRYPT_INIT;
@@ -133,23 +168,10 @@ ASDCP::AESEncContext::EncryptBlock(const byte_t* pt_buf, byte_t* ct_buf, ui32_t 
   if ( m_Context.empty() )
     return  RESULT_INIT;
 
-  h__AESContext* Ctx = m_Context;
-  byte_t tmp_buf[CBC_BLOCK_SIZE];
-  const byte_t* in_p = pt_buf;
-  byte_t* out_p = ct_buf;
-
-  while ( block_size )
+  if ( ! m_Context->Run(pt_buf, ct_buf, block_size, true) )
     {
-      // xor with the previous block
-      for ( ui32_t i = 0; i < CBC_BLOCK_SIZE; i++ )
-	tmp_buf[i] = in_p[i] ^ Ctx->m_IVec[i]; 
-          
-      AES_encrypt(tmp_buf, Ctx->m_IVec, Ctx);
-      memcpy(out_p, Ctx->m_IVec, CBC_BLOCK_SIZE);
-
-      in_p += CBC_BLOCK_SIZE;
-      out_p += CBC_BLOCK_SIZE;
-      block_size -= CBC_BLOCK_SIZE;
+      print_ssl_error();
+      return RESULT_FAIL;
     }
 
   return RESULT_OK;
@@ -158,12 +180,7 @@ ASDCP::AESEncContext::EncryptBlock(const byte_t* pt_buf, byte_t* ct_buf, ui32_t 
 
 //------------------------------------------------------------------------------------------
 
-class ASDCP::AESDecContext::h__AESContext : public AES_KEY
-{
-public:
-  Kumu::SymmetricKey m_KeyBuf;
-  byte_t m_IVec[CBC_BLOCK_SIZE];
-};
+class ASDCP::AESDecContext::h__AESContext : public h__EVPCipher {};
 
 ASDCP::AESDecContext::AESDecContext()  {}
 ASDCP::AESDecContext::~AESDecContext() {}
@@ -180,9 +197,8 @@ ASDCP::AESDecContext::InitKey(const byte_t* key)
     return  RESULT_INIT;
 
   m_Context = new h__AESContext;
-  m_Context->m_KeyBuf.Set(key);
 
-  if ( AES_set_decrypt_key(m_Context->m_KeyBuf.Value(), KEY_SIZE_BITS, m_Context) )
+  if ( ! m_Context->InitKey(key, 0) )
     {
       print_ssl_error();
       return RESULT_CRYPT_INIT;
@@ -219,23 +235,10 @@ ASDCP::AESDecContext::DecryptBlock(const byte_t* ct_buf, byte_t* pt_buf, ui32_t 
   if ( m_Context.empty() )
     return  RESULT_INIT;
 
-  h__AESContext* Ctx = m_Context;
-
-  const byte_t* in_p = ct_buf;
-  byte_t* out_p = pt_buf;
-
-  while ( block_size )
+  if ( ! m_Context->Run(ct_buf, pt_buf, block_size, false) )
     {
-      AES_decrypt(in_p, out_p, Ctx);  
-
-      for ( ui32_t i = 0; i < CBC_BLOCK_SIZE; i++ )
-	out_p[i] ^= Ctx->m_IVec[i];
-
-      memcpy(Ctx->m_IVec, in_p, CBC_BLOCK_SIZE);
-
-      in_p += CBC_BLOCK_SIZE;
-      out_p += CBC_BLOCK_SIZE;
-      block_size -= CBC_BLOCK_SIZE;
+      print_ssl_error();
+      return RESULT_FAIL;
     }
 
   return RESULT_OK;
@@ -248,9 +251,15 @@ static const ui32_t B_len = 64; // rfc 2104, Sec. 2
 static byte_t const ipad_const = 0x36;
 static byte_t const opad_const = 0x5c;
 
+using Kumu::SHA1_CTX;
+using Kumu::SHA1_DIGEST_LENGTH;
+using Kumu::SHA1_Init;
+using Kumu::SHA1_Update;
+using Kumu::SHA1_Final;
+
 class HMACContext::h__HMACContext
 {
-  SHA_CTX m_SHA;
+  SHA1_CTX m_SHA;
   byte_t  m_key[KeyLen];
   ASDCP_NO_COPY_CONSTRUCT(h__HMACContext);
 
@@ -264,12 +273,12 @@ public:
   // SMPTE 429.6 MIC key generation
   void SetKey(const byte_t* key)
   {
-    byte_t rng_buf[SHA_DIGEST_LENGTH*2];
-    Kumu::Gen_FIPS_186_Value(key, KeyLen, rng_buf, SHA_DIGEST_LENGTH*2);
+    byte_t rng_buf[SHA1_DIGEST_LENGTH*2];
+    Kumu::Gen_FIPS_186_Value(key, KeyLen, rng_buf, SHA1_DIGEST_LENGTH*2);
 
     // rng_buf contains two rounds, x0 and x1 (each 160 bits).
     // Use x1 per SMPTE 430-6-2006 Sec. 7.10
-    memcpy(m_key, rng_buf+SHA_DIGEST_LENGTH, KeyLen);
+    memcpy(m_key, rng_buf+SHA1_DIGEST_LENGTH, KeyLen);
     Reset();
   }
 
@@ -278,10 +287,10 @@ public:
   {
     static byte_t key_nonce[KeyLen] = { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 
 					0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff };
-    byte_t sha_buf[SHA_DIGEST_LENGTH];
+    byte_t sha_buf[SHA1_DIGEST_LENGTH];
 
     // 7.10: MICKey = trunc( SHA1 ( key, key_nonce ) )
-    SHA_CTX SHA;
+    SHA1_CTX SHA;
     SHA1_Init(&SHA);
     SHA1_Update(&SHA, key, KeyLen);
     SHA1_Update(&SHA, key_nonce, KeyLen);
@@ -323,7 +332,7 @@ public:
   void
   Finalize()
   {
-    SHA_CTX SHA;
+    SHA1_CTX SHA;
     SHA1_Init(&SHA);
 
     byte_t xor_buf[B_len];

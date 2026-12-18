@@ -335,8 +335,10 @@ TESTS = $(TEST_SHELL_FILES_BASE)
 
 # programs and tests that need OpenSSL (AES encryption, FIPS 186 PRNG)
 if HAVE_OPENSSL
-check_PROGRAMS += fips-186-rng-test
-TESTS += $(TEST_SHELL_FILES_OPENSSL)
+check_PROGRAMS += fips-186-rng-test aes-hmac-test
+aes_hmac_test_SOURCES = aes-hmac-test.cpp
+aes_hmac_test_LDADD = libasdcp.la libkumu.la
+TESTS += $(TEST_SHELL_FILES_OPENSSL) aes-hmac-test
 endif
 
 # regression test for AS_02 IAB ReadFrame buffer growth and out-of-range lengths

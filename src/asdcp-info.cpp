@@ -553,7 +553,7 @@ show_file_info(CommandOptions& Options, const Kumu::IFileReaderFactory& fileRead
       result = wrapper.file_info(Options, "PCM audio");
 
       if ( ASDCP_SUCCESS(result) && Options.showcoding_flag )
-	wrapper.dump_WaveAudioDescriptor();
+	wrapper.dump_WaveAudioDescriptor(stdout);
     }
   else if ( EssenceType == ESS_JPEG_2000 )
     {
