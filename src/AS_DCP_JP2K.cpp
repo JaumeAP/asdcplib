@@ -337,7 +337,7 @@ ASDCP::JP2K_PDesc_to_MD(const JP2K::PictureDescriptor& PDesc,
   EssenceSubDescriptor.CodingStyleDefault.get().Length(csd_size);
   EssenceSubDescriptor.CodingStyleDefault.set_has_value();
 
-  if ( PDesc.QuantizationDefault.SPqcdLength < 1 )
+  if ( PDesc.QuantizationDefault.SPqcdLength + 1 < JP2K::MinQuantizationDefault )
     {
       DefaultLogSink().Error("QuantizationDefault has no SPqcd bytes, the MXF value would not read back\n");
       return RESULT_FORMAT;
@@ -432,7 +432,7 @@ ASDCP::JP2K::CopyImageComponents(ImageComponent_t* dst, const byte_t* data, ui32
 bool
 ASDCP::JP2K::CopyQuantizationDefault(QuantizationDefault_t& dst, const byte_t* data, ui32_t len)
 {
-  if ( len < 2 || len > MaxDefaults )
+  if ( len < MinQuantizationDefault || len > MaxDefaults )
     return false;
 
   memset(&dst, 0, sizeof(dst));
@@ -493,18 +493,14 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
   if ( ! CopyCodingStyleDefault(PDesc.CodingStyleDefault, cs.RoData(), cs.Length()) )
     DefaultLogSink().Warn("CodingStyleDefault is %u bytes, the picture descriptor keeps %u\n", cs.Length(), (ui32_t)sizeof(CodingStyleDefault_t));
 
-  // QuantizationDefault
-  // an absent property is accepted and leaves the descriptor's QuantizationDefault zeroed
-  if ( EssenceSubDescriptor.QuantizationDefault.empty() )
-    {
-      memset(&PDesc.QuantizationDefault, 0, sizeof(QuantizationDefault_t));
-    }
-  else
+  // QuantizationDefault: an absent property leaves the zeroed value from above
+  if ( ! EssenceSubDescriptor.QuantizationDefault.empty() )
     {
       const Kumu::ByteString& qcd = EssenceSubDescriptor.QuantizationDefault.const_get();
       if ( ! CopyQuantizationDefault(PDesc.QuantizationDefault, qcd.RoData(), qcd.Length()) )
 	{
-	  DefaultLogSink().Error("QuantizationDefault is %u bytes, the picture descriptor allows 2 to %d\n", qcd.Length(), (int)JP2K::MaxDefaults);
+	  DefaultLogSink().Error("QuantizationDefault is %u bytes, the picture descriptor allows %u to %d\n",
+				 qcd.Length(), (unsigned)JP2K::MinQuantizationDefault, (int)JP2K::MaxDefaults);
 	  return RESULT_FORMAT;
 	}
     }

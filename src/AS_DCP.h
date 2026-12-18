@@ -1058,6 +1058,7 @@ namespace ASDCP {
       const ui32_t MaxComponents = 3;
       const ui32_t MaxPrecincts = 32; // ISO 15444-1 Annex A.6.1
       const ui32_t MaxDefaults = 256; // made up
+      const ui32_t MinQuantizationDefault = 2; // Sqcd and one SPqcd byte (NL=0 reversible)
       const ui8_t  MaxCapabilities = 32;
 			const ui16_t MaxPRFN = 4;
 			const ui16_t MaxCPFN = 4;

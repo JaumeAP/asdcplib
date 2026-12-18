@@ -608,6 +608,15 @@ test_j2k_desc()
   qcd.QuantizationDefault.get().Set(std::vector<byte_t>(JP2K::MaxDefaults + 1, 0x22).data(), JP2K::MaxDefaults + 1);
   check(MD_to_JP2K_PDesc(essence, qcd, ASDCP::Rational(24, 1), ASDCP::Rational(24, 1), *pdesc) == RESULT_FORMAT,
 	"J2K descriptor: QuantizationDefault one byte longer than MaxDefaults is rejected");
+  // an absent QuantizationDefault is accepted with a zeroed value; the writer refuses that value
+  MXF::JPEG2000PictureSubDescriptor no_qcd(dict);
+  check(MD_to_JP2K_PDesc(essence, no_qcd, ASDCP::Rational(24, 1), ASDCP::Rational(24, 1), *pdesc) == RESULT_OK
+	&& pdesc->QuantizationDefault.SPqcdLength == 0,
+	"J2K descriptor: an absent QuantizationDefault is accepted and zeroed");
+  MXF::CDCIEssenceDescriptor out_essence(dict);
+  MXF::JPEG2000PictureSubDescriptor out_sub(dict);
+  check(JP2K_PDesc_to_MD(*pdesc, *dict, out_essence, out_sub) == RESULT_FORMAT,
+	"J2K descriptor: the writer refuses a QuantizationDefault with no SPqcd byte");
   delete pdesc;
 
   // a serialized J2KExtendedCapabilities with more Ccap values than EncodeString writes
