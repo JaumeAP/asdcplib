@@ -17,15 +17,15 @@ Audited (PDF and Markdown extract in `JaumeAP/normativas`): ST 377-1:2019, 377-4
 | ----------- | --- | ---------- | ------- | -------------- | ---------- |
 | ST 377-1    | 4   | 46         | 8       | 2              | 0          |
 | ST 377-4    | 0   | 23         | 3       | 2              | 0          |
-| ST 379-1    | 0   | 19         | 2       | 1              | 0          |
-| ST 381-1    | 0   | 21         | 6       | 3              | 0          |
-| ST 382      | 0   | 18         | 6       | 5              | 0          |
+| ST 379-1    | 5   | 14         | 2       | 1              | 0          |
+| ST 381-1    | 3   | 18         | 6       | 3              | 0          |
+| ST 382      | 1   | 17         | 6       | 5              | 0          |
 | ST 390      | 0   | 22         | 1       | 3              | 1          |
 | ST 428-12   | 0   | 12         | 0       | 2              | 1          |
 | ST 2067-201 | 0   | 34         | 4       | 3              | 0          |
 | ST 2098-2   | 5   | 4          | 0       | 6              | 0          |
 
-Most rows are `partly met` because no test exercises them: the MPEG, WAV and JPEG 2000 test scripts need the `DCPd1-M1` media files, which are not in the repository.
+Most rows are `partly met` because no test checks them against the standard. `tests/` now holds small media fixtures, so `make check` runs CineCert's wrap and extract scripts, and `src/fixture-mxf-test.cpp` checks the essence element keys, lengths and values of the wrapped WAV and MPEG-2 fixtures against ST 379-1, ST 381-1 and ST 382 (the `met` rows of those three standards).
 
 ## 3. Group 1: fixable without changing what is written for DCP
 

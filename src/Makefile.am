@@ -351,6 +351,12 @@ TESTS += as-02-iab-readframe-test
 CLEANFILES = as-02-iab-readframe-test.mxf
 endif
 
+# wraps the tests/ fixtures and checks the MXF bytes against ST 379-1, ST 381-1 and ST 382
+check_PROGRAMS += fixture-mxf-test
+fixture_mxf_test_SOURCES = fixture-mxf-test.cpp
+fixture_mxf_test_LDADD = libasdcp.la libkumu.la
+TESTS += fixture-mxf-test
+
 # environment variables to pass to above tests
 TESTS_ENVIRONMENT = BUILD_DIR="." TEST_FILES=../tests TEST_FILE_PREFIX=DCPd1-M1 \
 	CRYPT_KEY=70e0de21c98fbd455ad5b8042edb41a6 CRYPT_KEY_B=aa2d05475d568cd52cb3415e65cba76f \

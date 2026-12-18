@@ -855,10 +855,10 @@
           "code": "src/h__Writer.cpp:516, src/h__Writer.cpp:517, src/KLV.cpp:314, src/KLV.cpp:319",
           "id": "ST379-1-05",
           "quote": "shall be coded using the key-length-value (KLV) coding protocol according to SMPTE 336M",
-          "reason": "Writer emits 16-byte key plus 4-byte BER length; the IAB roundtrip test exercises write and read of one clip-wrapped element only, not the AS-DCP path",
+          "reason": "",
           "requirement": "Essence elements are KLV coded per ST 336 (5.6, 7)",
-          "status": "partly met",
-          "test": "src/as-02-iab-readframe-test.cpp::ReadFrame"
+          "status": "met",
+          "test": "src/fixture-mxf-test.cpp::check_wav_elements, src/fixture-mxf-test.cpp::check_mpeg_elements"
         },
         {
           "code": "src/KLV.cpp:101, src/KLV.cpp:108, src/KM_util.cpp:658, src/KM_util.h:151",
@@ -882,46 +882,46 @@
           "code": "src/MDD.cpp:74, src/MDD.cpp:77, src/MDD.cpp:86, src/MDD.cpp:1013, src/MDD.cpp:806, src/MDD.cpp:923, src/MDD.cpp:1738, src/MDD.cpp:1657",
           "id": "ST379-1-08",
           "quote": "Implementations shall use the essence element key as defined in Table 2.",
-          "reason": "Verified byte by byte: JPEG2000Essence 06.0e.2b.34.01.02.01.01.0d.01.03.01.15.01.08.00, MPEG2Essence ...15.01.05.00, WAVEssence ...16.01.01.00, WAVEssenceClip ...16.01.02.00, TimedTextEssence ...17.01.0b.01, DCDataEssence ...17.01.0d.00, JPEGXSEssence ...15.01.1a.00, IMF IAB element ...16.7f.0d.7f all match bytes 5-7 (01.02.01), 9-12 (0d.01.03.01) and a valid byte 13 (15h/16h/17h); bytes 8 varies as allowed; no test compares keys",
+          "reason": "",
           "requirement": "Essence element key follows Table 2 bytes 1-12 (7.1); byte 13 selects the item",
-          "status": "partly met",
-          "test": "-"
+          "status": "met",
+          "test": "src/fixture-mxf-test.cpp::check_wav_elements, src/fixture-mxf-test.cpp::check_mpeg_elements"
         },
         {
           "code": "src/MDD.cpp:74, src/MDD.cpp:86, src/MDD.cpp:923",
           "id": "ST379-1-09",
           "quote": "the correct item value shall be entered",
-          "reason": "Picture keys use 15h, sound 16h, data 17h; no key uses 18h (compound); no test",
+          "reason": "test covers GC picture (15h) and GC sound (16h) only",
           "requirement": "Byte 13 values 15h-18h identify GC picture, sound, data, compound items (7.1)",
           "status": "partly met",
-          "test": "-"
+          "test": "src/fixture-mxf-test.cpp::check_wav_elements, src/fixture-mxf-test.cpp::check_mpeg_elements"
         },
         {
           "code": "src/AS_DCP_JP2K.cpp:1239, src/AS_DCP_PCM.cpp:612, src/AS_DCP_TimedText.cpp:648",
           "id": "ST379-1-10",
           "quote": "For a given essence element, this value shall be constant within the entire generic container (even when new elements are added).",
-          "reason": "Writers copy the key from the dictionary once and change only byte 16, so byte 14 never varies (01h; 7Fh for IAB). Writers never add elements. No test",
+          "reason": "",
           "requirement": "Byte 14 element count constant for the whole container (7.1)",
-          "status": "partly met",
-          "test": "-"
+          "status": "met",
+          "test": "src/fixture-mxf-test.cpp::check_wav_elements, src/fixture-mxf-test.cpp::check_mpeg_elements"
         },
         {
           "code": "src/MDD.cpp:74, src/MDD.cpp:86, src/MDD.cpp:1738, src/MDD.cpp:1657",
           "id": "ST379-1-11",
           "quote": "Element type values shall be constrained to the range 01h~7Fh.",
-          "reason": "Types are 08h JP2K, 05h MPEG2, 01h/02h WAV, 0Bh timed text, 0Dh data and IAB, 1Ah JPEG XS, all in range and fixed; Atmos key is not (see ST379-1-19); no test",
+          "reason": "",
           "requirement": "Byte 15 element type within 01h-7Fh, constant (7.1)",
-          "status": "partly met",
-          "test": "-"
+          "status": "met",
+          "test": "src/fixture-mxf-test.cpp::check_wav_elements, src/fixture-mxf-test.cpp::check_mpeg_elements"
         },
         {
           "code": "src/AS_DCP_JP2K.cpp:1240, src/AS_DCP_PCM.cpp:613, src/AS_DCP_MPEG2.cpp:586, src/AS_DCP_DCData.cpp:475, src/AS_02_PCM.cpp:417",
           "id": "ST379-1-12",
           "quote": "It shall be set by the encoder to be unique amongst the elements in any one Item.",
-          "reason": "Every writer sets byte 16 to 01h (one element per item); no test",
+          "reason": "",
           "requirement": "Byte 16 element number 00h-7Fh, unique within the item, constant (7.1)",
-          "status": "partly met",
-          "test": "-"
+          "status": "met",
+          "test": "src/fixture-mxf-test.cpp::check_wav_elements, src/fixture-mxf-test.cpp::check_mpeg_elements"
         },
         {
           "code": "src/MXFTypes.cpp:70, src/MXFTypes.cpp:79, src/MXFTypes.cpp:87, src/h__Reader.cpp:400",
@@ -1026,10 +1026,10 @@
           "code": "src/MDD.cpp:77, src/AS_DCP_MPEG2.cpp:585",
           "id": "ST381-1-01",
           "quote": "For frame wrapped MPEG pictures, this shall be 05h.",
-          "reason": "Key 06.0E.2B.34.01.02.01.01.0D.01.03.01.15.01.05.00 checked byte by byte against Table 2 (13=15h, 15=05h); writer sets byte 16 (element number) to 1 at AS_DCP_MPEG2.cpp:586. Test not run (media absent) and only checks a byte round trip",
+          "reason": "",
           "requirement": "6.1.2: frame-wrapped MPEG picture element key has item type 15h, element type 05h; bytes 1-12 from ST 379",
-          "status": "partly met",
-          "test": "-"
+          "status": "met",
+          "test": "src/fixture-mxf-test.cpp::check_mpeg_elements"
         },
         {
           "code": "src/AS_DCP_MPEG2.cpp:620",
@@ -1044,10 +1044,10 @@
           "code": "src/KLV.h:44, src/KLV.cpp:152, src/AS_DCP_MPEG2.cpp:620",
           "id": "ST381-1-03",
           "quote": "The length field of the KLV coded element shall be 4 bytes BER long-form encoded (i.e., 83h.xx.yy.zz) for frame wrapping.",
-          "reason": "MXF_BER_LENGTH = 4 is passed to Kumu::write_BER for every frame. No test inspects the length bytes",
+          "reason": "",
           "requirement": "6.1.4: frame-wrapping KLV length is 4-byte BER long form (83h)",
-          "status": "partly met",
-          "test": "-"
+          "status": "met",
+          "test": "src/fixture-mxf-test.cpp::check_mpeg_elements"
         },
         {
           "code": "src/MPEG2_Parser.cpp:348, src/MPEG2_Parser.cpp:150, src/MPEG2_Parser.cpp:439, src/MPEG2_Parser.cpp:542",
@@ -1062,10 +1062,10 @@
           "code": "src/AS_DCP_MPEG2.cpp:608, src/MPEG2_Parser.cpp:472",
           "id": "ST381-1-05",
           "quote": "There shall be one video access unit.",
-          "reason": "WriteFrame writes one parser-delimited frame per KLV; the parser ends a frame at the next picture or sequence header (MPEG2_Parser.cpp:316-329). Not exercised by a run test",
+          "reason": "",
           "requirement": "5.1.2: exactly one video access unit per content package",
-          "status": "partly met",
-          "test": "-"
+          "status": "met",
+          "test": "src/fixture-mxf-test.cpp::check_mpeg_elements"
         },
         {
           "code": "src/MDD.cpp:68",
@@ -1305,10 +1305,10 @@
           "code": "src/MDD.cpp:86, src/MDD.cpp:1013, src/AS_DCP_PCM.cpp:612, src/AS_02_PCM.cpp:416",
           "id": "ST382-01",
           "quote": "Wave Frame-Wrapped Element",
-          "reason": "Keys 06.0E.2B.34.01.02.01.01.0D.01.03.01.16.01.01.00 (frame) and ...16.01.02.00 (clip) match byte by byte (item 16h, count 01h, type 01h or 02h); writer sets byte 16 = 1 (AS_DCP_PCM.cpp:613, AS_02_PCM.cpp:417). AES (03h, 04h) and custom (0Bh, 0Ch) types are never generated. Test not run (media absent)",
+          "reason": "test covers the frame-wrapped wave key (01h) only; clip wrapping (02h) is not tested",
           "requirement": "6.5.1, Table 1: key bytes 13-16 for frame-wrapped (01h) and clip-wrapped (02h) wave sound elements; count in byte 14, element number in byte 16",
           "status": "partly met",
-          "test": "-"
+          "test": "src/fixture-mxf-test.cpp::check_wav_elements"
         },
         {
           "code": "src/AS_DCP_PCM.cpp:613, src/AS_02_PCM.cpp:417",
@@ -1323,19 +1323,19 @@
           "code": "src/KLV.cpp:152, src/AS_DCP_PCM.cpp:641, src/AS_02_internal.h:358, src/AS_02_internal.h:387",
           "id": "ST382-03",
           "quote": "For frame wrapping, the length field of the KLV-coded element shall be 4 bytes BER long-form encoded",
-          "reason": "Frame: MXF_BER_LENGTH = 4 (KLV.h:44). Clip: write_BER(..., 8) at open and again when the real size is patched in at close. No test inspects the bytes",
+          "reason": "test covers the frame-wrapped 4-byte BER length only; the clip-wrapped 8-byte length is not tested",
           "requirement": "6.5.5: 4-byte BER length for frame wrapping, 8-byte BER (87h) for clip wrapping",
           "status": "partly met",
-          "test": "-"
+          "test": "src/fixture-mxf-test.cpp::check_wav_elements"
         },
         {
           "code": "src/AS_02_PCM.cpp:458, src/AS_02_internal.h:341, src/AS_02_internal.h:372, src/AS_DCP_PCM.cpp:641",
           "id": "ST382-04",
           "quote": "In a clip-wrapped file, the element value shall be the complete wave audio data.",
-          "reason": "AS-02 writes one open-ended KLV and patches its length at Finalize; AS-DCP frame i carries samples i x N to (i+1) x N-1, aligned to picture frame i. Last partial frame: PCM_Parser.cpp:191-193 zero-pads, but ContainerDuration is data_len / frame size (PCM_Parser.cpp:112), rounded down, so a final partial frame is not counted. Test not run",
+          "reason": "test proves the frame-wrapped values are the wave data in order; clip wrapping and picture alignment are not tested",
           "requirement": "6.5.6: clip-wrapped value is the whole wave data; frame-wrapped audio starts where the synchronized picture frame starts",
           "status": "partly met",
-          "test": "-"
+          "test": "src/fixture-mxf-test.cpp::check_wav_elements"
         },
         {
           "code": "src/MDD.cpp:65, src/MDD.cpp:1148, src/AS_DCP_PCM.cpp:619, src/AS_02_PCM.cpp:424, src/AS_DCP_internal.h:826",
@@ -1386,10 +1386,10 @@
           "code": "src/AS_DCP.h:910, src/AS_DCP.h:917, src/AS_DCP_PCM.cpp:222",
           "id": "ST382-10",
           "quote": "then the audio element shall have the same size in each content package",
-          "reason": "Constant frame size = ceil(AudioSamplingRate / EditRate) samples; CBR index uses it (AS_DCP_PCM.cpp:239). Correct for every edit rate the writer accepts. Test not run",
+          "reason": "",
           "requirement": "6.2: when the sample rate is an integer multiple of the frame rate, every element has the same size",
-          "status": "partly met",
-          "test": "-"
+          "status": "met",
+          "test": "src/fixture-mxf-test.cpp::check_wav_elements"
         },
         {
           "code": "src/AS_DCP.h:912, src/AS_DCP_PCM.cpp:575, src/AS_DCP_PCM.cpp:297, src/AS_02.h:107",
