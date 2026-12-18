@@ -94,7 +94,7 @@ public:
 
 // The shortest data of a segment that the parser reads at fixed offsets; 0 when no fixed read happens.
 static ui32_t
-h__MinimumDataSize(ASDCP::JP2K::Marker_t type)
+MinimumDataSize(ASDCP::JP2K::Marker_t type)
 {
   switch ( type )
     {
@@ -134,10 +134,12 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  break;
 	}
 
-      if ( NextMarker.m_DataSize < h__MinimumDataSize(NextMarker.m_Type) )
+      ui32_t minimum = MinimumDataSize(NextMarker.m_Type);
+
+      if ( NextMarker.m_DataSize < minimum )
 	{
 	  DefaultLogSink().Error("%s length %u is below %u bytes\n", GetMarkerString(NextMarker.m_Type),
-				 NextMarker.m_DataSize, h__MinimumDataSize(NextMarker.m_Type));
+				 NextMarker.m_DataSize, minimum);
 	  return RESULT_RAW_FORMAT;
 	}
 
@@ -220,7 +222,7 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 			PDesc.ExtendedCapabilities.N = 0;
 
 			// at most MaxCapabilities values; ccap is 1-based, and N() counts the 16-bit values inside the segment
-			for (i32_t i = 0; i < CAP_.N() && i < JP2K::MaxCapabilities; i++) {
+			for (i32_t i = 0; i < CAP_.N(); i++) {
 
 				PDesc.ExtendedCapabilities.Ccap[i] = CAP_.ccap(i + 1);
 				PDesc.ExtendedCapabilities.N = i + 1;

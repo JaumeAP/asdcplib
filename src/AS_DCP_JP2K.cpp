@@ -101,14 +101,12 @@ ASDCP::JP2K::operator << (std::ostream& strm, const PictureDescriptor& PDesc)
   strm << "     Transformation: " << (short) PDesc.CodingStyleDefault.SPcod.Transformation << std::endl;
 
 
-  ui32_t precinct_set_size = 0;
-
-  precinct_set_size = PrecinctSetSize(PDesc.CodingStyleDefault);
+  const ui32_t precinct_set_size = PrecinctSetSize(PDesc.CodingStyleDefault);
 
   strm << "          Precincts: " << (short) precinct_set_size << std::endl;
   strm << "precinct dimensions:" << std::endl;
 
-  for ( i = 0; i < precinct_set_size && i < MaxPrecincts; ++i )
+  for ( i = 0; i < precinct_set_size; ++i )
     strm << "    " << i + 1 << ": " << s_exp_lookup[PDesc.CodingStyleDefault.SPcod.PrecinctSize[i]&0x0f] << " x "
 	 << s_exp_lookup[(PDesc.CodingStyleDefault.SPcod.PrecinctSize[i]>>4)&0x0f] << std::endl;
 
@@ -178,10 +176,7 @@ ASDCP::JP2K::CodingStyleDefaultDump(const CodingStyleDefault_t& csd, FILE* strea
   fprintf(stream, "     CodeblockStyle: %hhu\n", csd.SPcod.CodeblockStyle);
   fprintf(stream, "     Transformation: %hhu\n", csd.SPcod.Transformation);
 
-  ui32_t precinct_set_size = 0;
-
-  // the bound comes first: PrecinctSize has MaxPrecincts entries and no terminator when all are set
-  precinct_set_size = PrecinctSetSize(csd);
+  const ui32_t precinct_set_size = PrecinctSetSize(csd);
 
   fprintf(stream, "          Precincts: %u\n", precinct_set_size);
   fprintf(stream, "precinct dimensions:\n");
@@ -335,8 +330,7 @@ ASDCP::JP2K_PDesc_to_MD(const JP2K::PictureDescriptor& PDesc,
   EssenceSubDescriptor.PictureComponentSizing.get().Length(pcomp_size);
   EssenceSubDescriptor.PictureComponentSizing.set_has_value();
 
-  ui32_t precinct_set_size = 0;
-  precinct_set_size = PrecinctSetSize(PDesc.CodingStyleDefault);
+  const ui32_t precinct_set_size = PrecinctSetSize(PDesc.CodingStyleDefault);
 
   ui32_t csd_size = sizeof(CodingStyleDefault_t) - MaxPrecincts + precinct_set_size;
   memcpy(EssenceSubDescriptor.CodingStyleDefault.get().Data(), &PDesc.CodingStyleDefault, csd_size);

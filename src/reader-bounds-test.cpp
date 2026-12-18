@@ -599,7 +599,7 @@ test_intpack()
 }
 #endif
 
-// with an argument (eklv, stringvector, aiff, wav, aces, j2kcap, j2kdesc, intpack, j2kcod) runs only that test
+// with an argument (eklv, stringvector, aiff, wav, aces, j2kdesc, intpack, j2kcod, j2kcapparse) runs only that test
 int
 main(int argc, const char** argv)
 {
