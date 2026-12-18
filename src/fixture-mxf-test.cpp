@@ -185,8 +185,8 @@ check_wav_elements()
   WriterInfo info;
   info.LabelSetType = LS_MXF_SMPTE;
   Kumu::GenRandomUUID(info.AssetUUID);
-  check(ASDCP_SUCCESS(parser.OpenRead(in, ASDCP::Rational(24, 1))) && ASDCP_SUCCESS(parser.FillAudioDescriptor(desc)),
-	"wav: open the fixture");
+  check(ASDCP_SUCCESS(parser.OpenRead(in, ASDCP::Rational(24, 1))) && ASDCP_SUCCESS(parser.FillAudioDescriptor(desc))
+	&& ASDCP_SUCCESS(parser.Reset()), "wav: open the fixture");
 
   PCM::MXFWriter writer;
   PCM::FrameBuffer frame(PCM::CalcFrameBufferSize(desc));
@@ -235,6 +235,16 @@ check_wav_elements()
   check(keys_ok, "wav: element key bytes 13-16 (ST 382 Table 1)");
   check(lengths_ok, "wav: element length is 83h plus 3 bytes and one frame of samples (ST 382 6.5.5)");
   check(values_ok && compared == data_len, "wav: element values are the wave data (ST 382 6.5.6)");
+
+  // a second pass after Reset() reads the same number of frames
+  ui32_t second_pass = 0, third_pass = 0;
+  check(ASDCP_SUCCESS(parser.Reset()), "wav: reset");
+  while ( ASDCP_SUCCESS(parser.ReadFrame(frame)) )
+    ++second_pass;
+  check(ASDCP_SUCCESS(parser.Reset()), "wav: reset again");
+  while ( ASDCP_SUCCESS(parser.ReadFrame(frame)) )
+    ++third_pass;
+  check(second_pass == data_len / frame_bytes && third_pass == second_pass, "wav: Reset() after the end of the data rewinds");
   remove(out.c_str());
 }
 
@@ -250,6 +260,7 @@ check_mpeg_elements()
   WriterInfo info;
   info.LabelSetType = LS_MXF_SMPTE;
   Kumu::GenRandomUUID(info.AssetUUID);
+  // no Reset() here: ReadFrame must work straight after OpenRead
   check(ASDCP_SUCCESS(parser.OpenRead(in)) && ASDCP_SUCCESS(parser.FillVideoDescriptor(desc)), "mpeg: open the fixture");
 
   MPEG2::MXFWriter writer;
@@ -262,6 +273,13 @@ check_mpeg_elements()
       ++frames;
     }
   check(ASDCP_SUCCESS(writer.Finalize()), "mpeg: finalize");
+
+  // a second pass after Reset() reads the same frames
+  ui32_t second_pass = 0;
+  check(ASDCP_SUCCESS(parser.Reset()), "mpeg: reset");
+  while ( ASDCP_SUCCESS(parser.ReadFrame(frame)) )
+    ++second_pass;
+  check(second_pass == frames, "mpeg: Reset() rewinds to the first frame");
 
   std::vector<ui8_t> ves, mxf;
   std::vector<MXFPacket> packets;
@@ -309,8 +327,8 @@ check_as02_wav_clip()
   WriterInfo info;
   info.LabelSetType = LS_MXF_SMPTE;
   Kumu::GenRandomUUID(info.AssetUUID);
-  check(ASDCP_SUCCESS(parser.OpenRead(in, ASDCP::Rational(24, 1))) && ASDCP_SUCCESS(parser.FillAudioDescriptor(desc)),
-	"as-02 wav: open the fixture");
+  check(ASDCP_SUCCESS(parser.OpenRead(in, ASDCP::Rational(24, 1))) && ASDCP_SUCCESS(parser.FillAudioDescriptor(desc))
+	&& ASDCP_SUCCESS(parser.Reset()), "as-02 wav: open the fixture");
   desc.EditRate = ASDCP::Rational(24, 1);
 
   MXF::WaveAudioDescriptor* essence_descriptor = new MXF::WaveAudioDescriptor(&DefaultSMPTEDict());

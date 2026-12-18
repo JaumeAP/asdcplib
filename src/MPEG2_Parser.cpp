@@ -383,7 +383,7 @@ class Parser::h__Parser
   ASDCP_NO_COPY_CONSTRUCT(h__Parser);
 
 public:
-  h__Parser() : m_TmpBuffer(VESReadSize*8) {}
+  h__Parser() : m_FrameNumber(0), m_EOF(false), m_TmpBuffer(VESReadSize*8) {}
   ~h__Parser() { Close(); }
 
   Result_t OpenRead(const std::string& filename);
@@ -402,6 +402,7 @@ ASDCP::MPEG2::Parser::h__Parser::Reset()
 {
   m_FrameNumber = 0;
   m_EOF = false;
+  m_TmpBuffer.Size(0); // bytes read ahead belong to the old position
   m_FileReader.Seek(0);
   m_ParserDelegate.Reset();
   return RESULT_OK;
@@ -454,7 +455,7 @@ ASDCP::MPEG2::Parser::h__Parser::OpenRead(const std::string& filename)
       ui64_t tmp = m_FileReader.Size() / 65536; // a gross approximation
       m_ParamsDelegate.m_VDesc.ContainerDuration = (ui32_t) tmp;
       m_Parser.SetDelegate(&m_ParserDelegate);
-      m_FileReader.Seek(0);
+      Reset(); // ReadFrame may follow OpenRead without a call to Reset
     }
 
   if ( ASDCP_FAILURE(result) )

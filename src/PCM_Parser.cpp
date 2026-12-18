@@ -91,6 +91,7 @@ ASDCP::PCM::WAVParser::h__WAVParser::Reset()
   m_FileReader.Seek(m_DataStart);
   m_FramesRead = 0;
   m_ReadCount = 0;
+  m_EOF = false;
 }
 
 //

@@ -46,6 +46,7 @@ Only from this repository. A new library version is a new tag and a new release;
 - Every `switch` on an enum has a `default`: an unknown WAV split type (`WavFileWriter.h`) or `kmfilegen` mode returns `RESULT_PARAM`; the JPEG XS marker and `KM_xml` switches ignore other values. The ACES parsers reset `m_PDesc` by value-initialization instead of `memset`, which overwrote its vectors.
 - `asdcp-info -c` on PCM no longer passes a null `FILE*` to `fprintf`.
 - Check programs that call Kumu are linked against `libkumu` (GNU ld needs it); `make check` builds again.
+- Essence parsers: the MPEG-2 parser initialises its frame counter and end-of-file flag and resets at the end of `OpenRead` (`ReadFrame` straight after `OpenRead` read them uninitialised), and its `Reset` drops the bytes read ahead; the WAV parser's `Reset` clears the end-of-file flag, so a second pass works. Test: `fixture-mxf-test`.
 - `wav-tst.sh` and `wav-crypt-tst.sh` extract to `extract.wav`, `plaintext.wav` and `plaintext_2398.wav`: `asdcp-test -x` without a split writes one file with exactly the name given (`WavFileWriter.h`), not the `_1.wav` the scripts expected.
 - Autotools: `LT_INIT`, vendored `m4/ax_pthread.m4` (autoconf-archive), `m4/ax_lib_openssl.m4` reads the OpenSSL 3+ version correctly and adds `lib64` only when it exists.
 
