@@ -95,6 +95,7 @@ namespace JP2K
     };
 
   //
+  // Unbounded: reads without checking the buffer end. Not for untrusted input; use the bounded form.
   ASDCP::Result_t GetNextMarker(const byte_t**, Marker&);
 
   // Bounded form: every read stays before end. RESULT_FAIL for a truncated marker,

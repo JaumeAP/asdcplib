@@ -45,6 +45,18 @@ static std::string PICT_DEF_LABEL = "Picture Track";
 
 static int s_exp_lookup[16] = { 0, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024,2048, 4096, 8192, 16384, 32768 };
 
+// The precinct list ends at the first zero entry; PrecinctSize has MaxPrecincts entries, so the bound comes first.
+static ui32_t
+PrecinctSetSize(const ASDCP::JP2K::CodingStyleDefault_t& csd)
+{
+  ui32_t n = 0;
+
+  while ( n < ASDCP::JP2K::MaxPrecincts && csd.SPcod.PrecinctSize[n] != 0 )
+    n++;
+
+  return n;
+}
+
 //
 std::ostream&
 ASDCP::JP2K::operator << (std::ostream& strm, const PictureDescriptor& PDesc)
@@ -91,8 +103,7 @@ ASDCP::JP2K::operator << (std::ostream& strm, const PictureDescriptor& PDesc)
 
   ui32_t precinct_set_size = 0;
 
-  for ( i = 0; i < MaxPrecincts && PDesc.CodingStyleDefault.SPcod.PrecinctSize[i] != 0; ++i )
-    precinct_set_size++;
+  precinct_set_size = PrecinctSetSize(PDesc.CodingStyleDefault);
 
   strm << "          Precincts: " << (short) precinct_set_size << std::endl;
   strm << "precinct dimensions:" << std::endl;
@@ -154,6 +165,9 @@ ASDCP::JP2K::operator << (std::ostream& strm, const PictureDescriptor& PDesc)
 void
 ASDCP::JP2K::CodingStyleDefaultDump(const CodingStyleDefault_t& csd, FILE* stream)
 {
+  if ( stream == 0 )
+    stream = stderr;
+
   fprintf(stream, "               Scod: %hhu\n", csd.Scod);
   fprintf(stream, "   ProgressionOrder: %hhu\n", csd.SGcod.ProgressionOrder);
   fprintf(stream, "     NumberOfLayers: %hd\n", KM_i16_BE(Kumu::cp2i<ui16_t>(csd.SGcod.NumberOfLayers)));
@@ -167,8 +181,7 @@ ASDCP::JP2K::CodingStyleDefaultDump(const CodingStyleDefault_t& csd, FILE* strea
   ui32_t precinct_set_size = 0;
 
   // the bound comes first: PrecinctSize has MaxPrecincts entries and no terminator when all are set
-  for ( ui32_t i = 0; i < MaxPrecincts && csd.SPcod.PrecinctSize[i] != 0; ++i )
-    precinct_set_size++;
+  precinct_set_size = PrecinctSetSize(csd);
 
   fprintf(stream, "          Precincts: %u\n", precinct_set_size);
   fprintf(stream, "precinct dimensions:\n");
@@ -323,8 +336,7 @@ ASDCP::JP2K_PDesc_to_MD(const JP2K::PictureDescriptor& PDesc,
   EssenceSubDescriptor.PictureComponentSizing.set_has_value();
 
   ui32_t precinct_set_size = 0;
-  for ( ui32_t i = 0; i < MaxPrecincts && PDesc.CodingStyleDefault.SPcod.PrecinctSize[i] != 0; ++i )
-    precinct_set_size++;
+  precinct_set_size = PrecinctSetSize(PDesc.CodingStyleDefault);
 
   ui32_t csd_size = sizeof(CodingStyleDefault_t) - MaxPrecincts + precinct_set_size;
   memcpy(EssenceSubDescriptor.CodingStyleDefault.get().Data(), &PDesc.CodingStyleDefault, csd_size);

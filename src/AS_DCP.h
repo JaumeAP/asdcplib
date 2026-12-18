@@ -1105,7 +1105,7 @@ namespace ASDCP {
       // Zeroes dst, then copies the file's CodingStyleDefault into it.
       // shortcut: CodingStyleDefault cut to sizeof(CodingStyleDefault_t) = 42 bytes, so a legal 43-byte
       // value (NL=32 with user precincts) loses its last byte; upgrade with a PictureDescriptor ABI change.
-      // A longer value is logged and the function returns false; the caller decides whether to keep the cut.
+      // A longer value is cut and the function returns false, without logging; the caller decides whether to log or reject.
       bool CopyCodingStyleDefault(CodingStyleDefault_t& dst, const byte_t* data, ui32_t len);
 
       struct ExtendedCapabilities_t // ISO 15444-1 Annex A.5.2

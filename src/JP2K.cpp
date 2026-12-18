@@ -53,6 +53,9 @@ ASDCP::JP2K::GetNextMarker(const byte_t** buf, JP2K::Marker& Marker)
     {
       Marker.m_DataSize = *(*buf)++ << 8;
       Marker.m_DataSize |= *(*buf)++;
+      if ( Marker.m_DataSize < 2 )  // a length below 2 would wrap the size and move the pointer far past the data
+	return ASDCP::RESULT_FAIL;
+
       Marker.m_DataSize -= 2;
       Marker.m_Data = *buf;
       *buf += Marker.m_DataSize;

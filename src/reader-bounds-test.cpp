@@ -335,31 +335,6 @@ test_aces()
 }
 
 static void
-test_j2k_cap()
-{
-  // SOC, a CAP marker announcing 100 Ccap values, SOD
-  std::vector<byte_t> v;
-  v.push_back(0xff); v.push_back(0x4f);
-  v.push_back(0xff); v.push_back(0x50);
-  v.push_back(0); v.push_back(206);      // Lcap: 2 + 4 (Pcap) + 200
-  v.push_back(0x00); v.push_back(0x02); v.push_back(0x00); v.push_back(0x00); // Pcap
-  v.insert(v.end(), 200, 0x11);
-  v.push_back(0xff); v.push_back(0x93);
-
-  JP2K::FrameBuffer fb;
-  fb.Capacity((ui32_t)v.size());
-  memcpy(fb.Data(), &v[0], v.size());
-  fb.Size((ui32_t)v.size());
-
-  // heap copy, so a write past Ccap[MaxCapabilities] leaves the allocation
-  JP2K::PictureDescriptor* desc = new JP2K::PictureDescriptor;
-  JP2K::ParseMetadataIntoDesc(fb, *desc);
-  check(desc->ExtendedCapabilities.N <= JP2K::MaxCapabilities, "J2K CAP: at most MaxCapabilities values are kept");
-  delete desc;
-}
-
-// A codestream of SOC, a COD with n data bytes (0x22) and SOD. Lcod is n + 2.
-static void
 put16(std::vector<byte_t>& v, ui32_t x)
 {
   v.push_back((byte_t)(x >> 8));
@@ -634,7 +609,6 @@ main(int argc, const char** argv)
   if ( ! only || strcmp(only, "aiff") == 0 ) test_aiff();
   if ( ! only || strcmp(only, "wav") == 0 ) test_wav();
   if ( ! only || strcmp(only, "aces") == 0 ) test_aces();
-  if ( ! only || strcmp(only, "j2kcap") == 0 ) test_j2k_cap();
   if ( ! only || strcmp(only, "j2kdesc") == 0 ) test_j2k_desc();
   if ( ! only || strcmp(only, "j2kcod") == 0 ) test_j2k_cod();
   if ( ! only || strcmp(only, "j2kcapparse") == 0 ) test_j2k_cap_parse();
