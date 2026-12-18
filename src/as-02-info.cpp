@@ -207,7 +207,6 @@ public:
 // so that I can use a template to simplify the implementation
 // of show_file_info()
 
-static int s_exp_lookup[16] = { 0, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024,2048, 4096, 8192, 16384, 32768 };
 
 using namespace ASDCP::MXF;
 
@@ -270,7 +269,8 @@ class MyPictureDescriptor : public JP2K::PictureDescriptor
     else
       {
 	const Kumu::ByteString& cs = m_JP2KSubDescriptor->CodingStyleDefault.const_get();
-	JP2K::CopyCodingStyleDefault(CodingStyleDefault, cs.RoData(), cs.Length());
+	if ( ! JP2K::CopyCodingStyleDefault(CodingStyleDefault, cs.RoData(), cs.Length()) )
+	  DefaultLogSink().Warn("CodingStyleDefault is %u bytes, the picture descriptor keeps %u\n", cs.Length(), (ui32_t)sizeof(JP2K::CodingStyleDefault_t));
       }
 
     std::list<InterchangeObject*> ObjectList;
@@ -311,7 +311,7 @@ class MyPictureDescriptor : public JP2K::PictureDescriptor
 
 	//
 	ui32_t component_sizing = m_JP2KSubDescriptor->PictureComponentSizing.const_get().Length();
-	JP2K::ImageComponent_t image_components[JP2K::MaxComponents];
+	JP2K::ImageComponent_t image_components[JP2K::MaxComponents] = {};
 
 	if ( component_sizing == 17 ) // ( 2 * sizeof(ui32_t) ) + 3 components * 3 byte each
 	  {
@@ -336,33 +336,7 @@ class MyPictureDescriptor : public JP2K::PictureDescriptor
 	  }
 
 	//
-	fprintf(stream, "               Scod: %hhu\n", CodingStyleDefault.Scod);
-	fprintf(stream, "   ProgressionOrder: %hhu\n", CodingStyleDefault.SGcod.ProgressionOrder);
-	fprintf(stream, "     NumberOfLayers: %hd\n",
-		KM_i16_BE(Kumu::cp2i<ui16_t>(CodingStyleDefault.SGcod.NumberOfLayers)));
-    
-	fprintf(stream, " MultiCompTransform: %hhu\n", CodingStyleDefault.SGcod.MultiCompTransform);
-	fprintf(stream, "DecompositionLevels: %hhu\n", CodingStyleDefault.SPcod.DecompositionLevels);
-	fprintf(stream, "     CodeblockWidth: %hhu\n", CodingStyleDefault.SPcod.CodeblockWidth);
-	fprintf(stream, "    CodeblockHeight: %hhu\n", CodingStyleDefault.SPcod.CodeblockHeight);
-	fprintf(stream, "     CodeblockStyle: %hhu\n", CodingStyleDefault.SPcod.CodeblockStyle);
-	fprintf(stream, "     Transformation: %hhu\n", CodingStyleDefault.SPcod.Transformation);
-    
-	ui32_t precinct_set_size = 0;
-
-	for ( int i = 0; i < JP2K::MaxPrecincts && CodingStyleDefault.SPcod.PrecinctSize[i] != 0; ++i )
-	  {
-	    ++precinct_set_size;
-	  }
-
-	fprintf(stream, "          Precincts: %u\n", precinct_set_size);
-	fprintf(stream, "precinct dimensions:\n");
-
-	for ( unsigned int i = 0; i < precinct_set_size && i < JP2K::MaxPrecincts; i++ )
-	  fprintf(stream, "    %d: %d x %d\n", i + 1,
-		  s_exp_lookup[CodingStyleDefault.SPcod.PrecinctSize[i]&0x0f],
-		  s_exp_lookup[(CodingStyleDefault.SPcod.PrecinctSize[i]>>4)&0x0f]
-		  );
+	JP2K::CodingStyleDefaultDump(CodingStyleDefault, stream);
       }
   }
 };

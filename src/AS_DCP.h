@@ -1159,6 +1159,7 @@ namespace ASDCP {
       std::ostream& operator << (std::ostream& strm, const PictureDescriptor& pdesc);
       // Print debugging information to stream (stderr default)
       void   PictureDescriptorDump(const PictureDescriptor&, FILE* = 0);
+      void   CodingStyleDefaultDump(const CodingStyleDefault_t&, FILE* = 0);
 
       //
       class FrameBuffer : public ASDCP::FrameBuffer

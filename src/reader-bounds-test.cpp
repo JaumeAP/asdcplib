@@ -359,15 +359,45 @@ test_j2k_cap()
 }
 
 // A codestream of SOC, a COD with n data bytes (0x22) and SOD. Lcod is n + 2.
+static void
+put16(std::vector<byte_t>& v, ui32_t x)
+{
+  v.push_back((byte_t)(x >> 8));
+  v.push_back((byte_t)x);
+}
+
+static void
+put32(std::vector<byte_t>& v, ui32_t x)
+{
+  put16(v, x >> 16);
+  put16(v, x & 0xffff);
+}
+
+// A codestream main header: SOC, SIZ (three components, DataSize 45), COD with cod_data bytes of 0x22,
+// QCD with three data bytes, the extra segments, SOD.
 static std::vector<byte_t>
-j2k_frame_with_cod(ui32_t n)
+j2k_frame(ui32_t cod_data, const std::vector<byte_t>& extra = std::vector<byte_t>())
 {
   std::vector<byte_t> v;
-  v.push_back(0xff); v.push_back(0x4f);
-  v.push_back(0xff); v.push_back(0x52);
-  v.push_back((byte_t)((n + 2) >> 8)); v.push_back((byte_t)(n + 2));
-  v.insert(v.end(), n, 0x22);
-  v.push_back(0xff); v.push_back(0x93);
+  v.push_back(0xff); v.push_back(0x4f);                  // SOC
+  v.push_back(0xff); v.push_back(0x51);                  // SIZ: Lsiz 47 = 38 + 3 components
+  put16(v, 47);
+  put16(v, 0);                                           // Rsiz
+  put32(v, 64); put32(v, 64);                            // Xsiz, Ysiz
+  put32(v, 0); put32(v, 0);                              // XOsiz, YOsiz
+  put32(v, 64); put32(v, 64);                            // XTsiz, YTsiz
+  put32(v, 0); put32(v, 0);                              // XTOsiz, YTOsiz
+  put16(v, 3);                                           // Csiz
+  for ( int c = 0; c < 3; c++ )
+    { v.push_back(0x07); v.push_back(0x01); v.push_back(0x01); }
+  v.push_back(0xff); v.push_back(0x52);                  // COD
+  put16(v, cod_data + 2);
+  v.insert(v.end(), cod_data, 0x22);
+  v.push_back(0xff); v.push_back(0x5c);                  // QCD: Lqcd 5 = 2 + 3 data bytes
+  put16(v, 5);
+  v.push_back(0x00); v.push_back(0x00); v.push_back(0x00);
+  v.insert(v.end(), extra.begin(), extra.end());
+  v.push_back(0xff); v.push_back(0x93);                  // SOD
   return v;
 }
 
@@ -385,73 +415,109 @@ j2k_parse(const std::vector<byte_t>& v, JP2K::PictureDescriptor& desc)
 static void
 test_j2k_cod()
 {
-  // SOC, a COD marker with 43 data bytes (legal with NL=32 precincts), SOD
-  std::vector<byte_t> v;
-  v.push_back(0xff); v.push_back(0x4f);
-  v.push_back(0xff); v.push_back(0x52);
-  v.push_back(0x00); v.push_back(45);    // Lcod: 2 + 43
-  v.insert(v.end(), 43, 0x22);
-  v.push_back(0xff); v.push_back(0x93);
+  JP2K::PictureDescriptor* desc = 0;
 
-  JP2K::FrameBuffer fb;
-  fb.Capacity((ui32_t)v.size());
-  memcpy(fb.Data(), &v[0], v.size());
-  fb.Size((ui32_t)v.size());
-
-  JP2K::PictureDescriptor* desc = new JP2K::PictureDescriptor;
-  // a codestream COD longer than the struct is rejected (cutting it would make the MXF value differ from the essence)
-  check(JP2K::ParseMetadataIntoDesc(fb, *desc) == RESULT_RAW_FORMAT, "J2K COD: 43-byte COD in the codestream is rejected");
-  delete desc;
-
-  // a COD of exactly 42 data bytes is accepted and kept whole
-  std::vector<byte_t> f = j2k_frame_with_cod(42);
-  f[6 + 41] = 0x33;                       // last byte of the 42 data bytes
+  // a 42-byte COD is accepted and kept whole
+  std::vector<byte_t> f = j2k_frame(42);
   desc = new JP2K::PictureDescriptor;
   check(j2k_parse(f, *desc) == RESULT_OK, "J2K COD: 42-byte COD is accepted");
-  check(((const byte_t*)&desc->CodingStyleDefault)[41] == 0x33, "J2K COD: 42-byte COD is kept whole");
+  std::vector<byte_t> want(42, 0x22);
+  check(memcmp(&desc->CodingStyleDefault, &want[0], sizeof(JP2K::CodingStyleDefault_t)) == 0,
+	"J2K COD: 42-byte COD is kept whole");
   delete desc;
 
-  // Lcod 48 (46 data bytes) with 4 present: the marker reader stops at the frame end
-  std::vector<byte_t> o = j2k_frame_with_cod(46);
-  o.resize(10);
+  // 43 data bytes: rejected, the codestream path does not cut it
   desc = new JP2K::PictureDescriptor;
-  check(j2k_parse(o, *desc) == RESULT_RAW_ESS, "J2K COD: Lcod past the frame end is rejected");
+  check(j2k_parse(j2k_frame(43), *desc) == RESULT_RAW_FORMAT, "J2K COD: 43-byte COD is rejected");
   delete desc;
 
-  // Lcod 10 (8 data bytes) with only 4 present: only the frame-end check can reject it
-  std::vector<byte_t> q = j2k_frame_with_cod(8);
-  q.resize(10);
+  // 5 data bytes: below Scod + SGcod + SPcod
   desc = new JP2K::PictureDescriptor;
-  check(j2k_parse(q, *desc) == RESULT_RAW_ESS, "J2K COD: 8 data bytes with 4 present is rejected");
+  check(j2k_parse(j2k_frame(5), *desc) == RESULT_RAW_FORMAT, "J2K COD: 5-byte COD is rejected");
   delete desc;
 
-  // Lcod 0 wraps the data length: rejected
-  std::vector<byte_t> z = j2k_frame_with_cod(0);
-  z[5] = 0;
+  // Lcod 48 with 4 bytes present: the marker reader stops at the frame end
+  std::vector<byte_t> o;
+  o.push_back(0xff); o.push_back(0x4f);
+  o.push_back(0xff); o.push_back(0x52);
+  put16(o, 48);
+  o.insert(o.end(), 4, 0x22);
   desc = new JP2K::PictureDescriptor;
-  check(j2k_parse(z, *desc) == RESULT_RAW_ESS, "J2K COD: Lcod 0 is rejected");
+  check(j2k_parse(o, *desc) == RESULT_RAW_FORMAT, "J2K COD: Lcod past the frame end is rejected");
+  delete desc;
+
+  // Lcod 0: the length wraps, rejected
+  std::vector<byte_t> z;
+  z.push_back(0xff); z.push_back(0x4f);
+  z.push_back(0xff); z.push_back(0x52);
+  put16(z, 0);
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(z, *desc) == RESULT_RAW_FORMAT, "J2K COD: Lcod 0 is rejected");
+  delete desc;
+
+  // a truncated marker (one byte after SOC) is a raw essence error, not a format error
+  std::vector<byte_t> t;
+  t.push_back(0xff); t.push_back(0x4f);
+  t.push_back(0xff);
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(t, *desc) == RESULT_RAW_ESS, "J2K COD: truncated marker is rejected as raw essence");
+  delete desc;
+
+  // a codestream with a COD and no SIZ fails instead of returning zeros
+  std::vector<byte_t> n;
+  n.push_back(0xff); n.push_back(0x4f);
+  n.push_back(0xff); n.push_back(0x52);
+  put16(n, 12);
+  n.insert(n.end(), 10, 0x22);
+  n.push_back(0xff); n.push_back(0x93);
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(n, *desc) == RESULT_RAW_FORMAT, "J2K main header: no SIZ, COD or QCD is rejected");
   delete desc;
 }
 
-// Parses the capabilities of a codestream with a CAP segment holding three 16-bit Ccap values.
 static void
 test_j2k_cap_parse()
 {
-  std::vector<byte_t> v;
-  v.push_back(0xff); v.push_back(0x4f);
-  v.push_back(0xff); v.push_back(0x50);   // CAP
-  v.push_back(0x00); v.push_back(12);     // Lcap: 2 + Pcap (4) + 3 x Ccap (2 each)
-  v.push_back(0x00); v.push_back(0x00); v.push_back(0x00); v.push_back(0x07);
-  v.push_back(0x11); v.push_back(0x11);
-  v.push_back(0x22); v.push_back(0x22);
-  v.push_back(0x33); v.push_back(0x33);
-  v.push_back(0xff); v.push_back(0x93);
+  JP2K::PictureDescriptor* desc = 0;
 
-  JP2K::PictureDescriptor* desc = new JP2K::PictureDescriptor;
-  check(j2k_parse(v, *desc) == RESULT_OK, "J2K CAP: parse succeeds");
+  // three 16-bit Ccap values after a 4-byte Pcap, in order
+  std::vector<byte_t> cap;
+  cap.push_back(0xff); cap.push_back(0x50);
+  put16(cap, 12);
+  put32(cap, 0x00000007);
+  put16(cap, 0x1111); put16(cap, 0x2222); put16(cap, 0x3333);
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(j2k_frame(10, cap), *desc) == RESULT_OK, "J2K CAP: parse succeeds");
   check(desc->ExtendedCapabilities.N == 3, "J2K CAP: three values kept");
   check(desc->ExtendedCapabilities.Ccap[0] == 0x1111 && desc->ExtendedCapabilities.Ccap[1] == 0x2222
 	&& desc->ExtendedCapabilities.Ccap[2] == 0x3333, "J2K CAP: Ccap values are the 16-bit fields in order");
+  delete desc;
+
+  // Lcap 2: no room for Pcap, rejected before the accessor reads it
+  std::vector<byte_t> short_cap;
+  short_cap.push_back(0xff); short_cap.push_back(0x50);
+  put16(short_cap, 2);
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(j2k_frame(10, short_cap), *desc) == RESULT_RAW_FORMAT, "J2K CAP: Lcap 2 is rejected");
+  delete desc;
+
+  // 128 Ccap values: more than MaxCapabilities, rejected instead of truncated to a negative count
+  std::vector<byte_t> big_cap;
+  big_cap.push_back(0xff); big_cap.push_back(0x50);
+  put16(big_cap, 2 + 4 + 256);
+  put32(big_cap, 0);
+  big_cap.insert(big_cap.end(), 256, 0x01);
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(j2k_frame(10, big_cap), *desc) == RESULT_RAW_FORMAT, "J2K CAP: 128 values are rejected");
+  delete desc;
+
+  // SIZ of 36 data bytes: shorter than the 45 that three components need
+  std::vector<byte_t> siz;
+  siz.push_back(0xff); siz.push_back(0x51);
+  put16(siz, 38);
+  siz.insert(siz.end(), 36, 0x00);
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(siz, *desc) == RESULT_RAW_FORMAT, "J2K SIZ: short SIZ is rejected");
   delete desc;
 }
 

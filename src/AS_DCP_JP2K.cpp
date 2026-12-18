@@ -91,7 +91,7 @@ ASDCP::JP2K::operator << (std::ostream& strm, const PictureDescriptor& PDesc)
 
   ui32_t precinct_set_size = 0;
 
-  for ( i = 0; PDesc.CodingStyleDefault.SPcod.PrecinctSize[i] != 0 && i < MaxPrecincts; ++i )
+  for ( i = 0; i < MaxPrecincts && PDesc.CodingStyleDefault.SPcod.PrecinctSize[i] != 0; ++i )
     precinct_set_size++;
 
   strm << "          Precincts: " << (short) precinct_set_size << std::endl;
@@ -150,6 +150,35 @@ ASDCP::JP2K::operator << (std::ostream& strm, const PictureDescriptor& PDesc)
   return strm;
 }
 
+// Prints the CodingStyleDefault of a picture descriptor: the COD fields and the precinct dimensions.
+void
+ASDCP::JP2K::CodingStyleDefaultDump(const CodingStyleDefault_t& csd, FILE* stream)
+{
+  fprintf(stream, "               Scod: %hhu\n", csd.Scod);
+  fprintf(stream, "   ProgressionOrder: %hhu\n", csd.SGcod.ProgressionOrder);
+  fprintf(stream, "     NumberOfLayers: %hd\n", KM_i16_BE(Kumu::cp2i<ui16_t>(csd.SGcod.NumberOfLayers)));
+  fprintf(stream, " MultiCompTransform: %hhu\n", csd.SGcod.MultiCompTransform);
+  fprintf(stream, "DecompositionLevels: %hhu\n", csd.SPcod.DecompositionLevels);
+  fprintf(stream, "     CodeblockWidth: %hhu\n", csd.SPcod.CodeblockWidth);
+  fprintf(stream, "    CodeblockHeight: %hhu\n", csd.SPcod.CodeblockHeight);
+  fprintf(stream, "     CodeblockStyle: %hhu\n", csd.SPcod.CodeblockStyle);
+  fprintf(stream, "     Transformation: %hhu\n", csd.SPcod.Transformation);
+
+  ui32_t precinct_set_size = 0;
+
+  // the bound comes first: PrecinctSize has MaxPrecincts entries and no terminator when all are set
+  for ( ui32_t i = 0; i < MaxPrecincts && csd.SPcod.PrecinctSize[i] != 0; ++i )
+    precinct_set_size++;
+
+  fprintf(stream, "          Precincts: %u\n", precinct_set_size);
+  fprintf(stream, "precinct dimensions:\n");
+
+  for ( ui32_t i = 0; i < precinct_set_size; i++ )
+    fprintf(stream, "    %u: %d x %d\n", i + 1,
+	    s_exp_lookup[csd.SPcod.PrecinctSize[i] & 0x0f],
+	    s_exp_lookup[(csd.SPcod.PrecinctSize[i] >> 4) & 0x0f]);
+}
+
 //
 void
 ASDCP::JP2K::PictureDescriptorDump(const PictureDescriptor& PDesc, FILE* stream)
@@ -204,32 +233,7 @@ ASDCP::JP2K::PictureDescriptorDump(const PictureDescriptor& PDesc, FILE* stream)
 	      );
     }
   
-  fprintf(stream, "               Scod: %hhu\n", PDesc.CodingStyleDefault.Scod);
-  fprintf(stream, "   ProgressionOrder: %hhu\n", PDesc.CodingStyleDefault.SGcod.ProgressionOrder);
-  fprintf(stream, "     NumberOfLayers: %hd\n",
-	  KM_i16_BE(Kumu::cp2i<ui16_t>(PDesc.CodingStyleDefault.SGcod.NumberOfLayers)));
-
-  fprintf(stream, " MultiCompTransform: %hhu\n", PDesc.CodingStyleDefault.SGcod.MultiCompTransform);
-  fprintf(stream, "DecompositionLevels: %hhu\n", PDesc.CodingStyleDefault.SPcod.DecompositionLevels);
-  fprintf(stream, "     CodeblockWidth: %hhu\n", PDesc.CodingStyleDefault.SPcod.CodeblockWidth);
-  fprintf(stream, "    CodeblockHeight: %hhu\n", PDesc.CodingStyleDefault.SPcod.CodeblockHeight);
-  fprintf(stream, "     CodeblockStyle: %hhu\n", PDesc.CodingStyleDefault.SPcod.CodeblockStyle);
-  fprintf(stream, "     Transformation: %hhu\n", PDesc.CodingStyleDefault.SPcod.Transformation);
-
-
-  ui32_t precinct_set_size = 0;
-
-  for ( i = 0; PDesc.CodingStyleDefault.SPcod.PrecinctSize[i] != 0 && i < MaxPrecincts; ++i )
-    precinct_set_size++;
-
-  fprintf(stream, "          Precincts: %u\n", precinct_set_size);
-  fprintf(stream, "precinct dimensions:\n");
-
-  for ( i = 0; i < precinct_set_size && i < MaxPrecincts; i++ )
-    fprintf(stream, "    %d: %d x %d\n", i + 1,
-	    s_exp_lookup[PDesc.CodingStyleDefault.SPcod.PrecinctSize[i]&0x0f],
-	    s_exp_lookup[(PDesc.CodingStyleDefault.SPcod.PrecinctSize[i]>>4)&0x0f]
-	    );
+  CodingStyleDefaultDump(PDesc.CodingStyleDefault, stream);
 
   fprintf(stream, "               Sqcd: %hhu\n", PDesc.QuantizationDefault.Sqcd);
 
@@ -393,8 +397,6 @@ bool
 ASDCP::JP2K::CopyCodingStyleDefault(CodingStyleDefault_t& dst, const byte_t* data, ui32_t len)
 {
   bool fits = len <= sizeof(dst);
-  if ( ! fits )
-    DefaultLogSink().Warn("CodingStyleDefault is %u bytes, the picture descriptor keeps %u\n", len, (ui32_t)sizeof(dst));
   memset(&dst, 0, sizeof(dst));
   memcpy(&dst, data, std::min<ui32_t>(len, sizeof(dst)));
   return fits;
@@ -458,7 +460,8 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
     }
 
   const Kumu::ByteString& cs = EssenceSubDescriptor.CodingStyleDefault.const_get();
-  CopyCodingStyleDefault(PDesc.CodingStyleDefault, cs.RoData(), cs.Length());
+  if ( ! CopyCodingStyleDefault(PDesc.CodingStyleDefault, cs.RoData(), cs.Length()) )
+    DefaultLogSink().Warn("CodingStyleDefault is %u bytes, the picture descriptor keeps %u\n", cs.Length(), (ui32_t)sizeof(CodingStyleDefault_t));
 
   // QuantizationDefault
   memset(&PDesc.QuantizationDefault, 0, sizeof(QuantizationDefault_t));

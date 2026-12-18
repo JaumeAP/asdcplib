@@ -97,6 +97,10 @@ namespace JP2K
   //
   ASDCP::Result_t GetNextMarker(const byte_t**, Marker&);
 
+  // Bounded form: every read stays before end. RESULT_FAIL for a truncated marker,
+  // RESULT_FORMAT for a segment length below 2 or running past end.
+  ASDCP::Result_t GetNextMarker(const byte_t** buf, const byte_t* end, Marker& Marker);
+
   // accessor objects for marker segments
   namespace Accessor
     {
@@ -282,7 +286,7 @@ namespace JP2K
 
 		  ui32_t m_Pcap;
 
-		  i8_t m_N;
+		  ui16_t m_N;
 
           KM_NO_COPY_CONSTRUCT(CAP);
           CAP();
@@ -293,14 +297,14 @@ namespace JP2K
 
               m_Data = M.m_Data + 4;
 			  m_Pcap = KM_i32_BE(Kumu::cp2i<ui32_t>(M.m_Data));
-			  m_N = (M.m_DataSize - 4) >> 1;
+			  m_N = (ui16_t)((M.m_DataSize - 4) >> 1);
           }
 
           ~CAP() {}
 
           inline ui32_t pcap() const { return m_Pcap; }
 
-		  inline i8_t N() const { return m_N; }
+		  inline ui16_t N() const { return m_N; }
 
           inline ui16_t ccap(ui16_t i) const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_Data + 2 * (i - 1))); }
 

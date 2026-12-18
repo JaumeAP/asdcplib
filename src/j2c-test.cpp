@@ -185,7 +185,7 @@ main(int argc, const char** argv)
 	  const byte_t* end_p = p + frame_buffer.Size();
 	  Marker current_marker;
 
-	  while ( p < end_p && ASDCP_SUCCESS(GetNextMarker(&p, current_marker)) )
+	  while ( p < end_p && ASDCP_SUCCESS(GetNextMarker(&p, end_p, current_marker)) )
 	    {
 	      ++marker_count;
 

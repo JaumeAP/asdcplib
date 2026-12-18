@@ -92,36 +92,6 @@ public:
   }
 };
 
-// GetNextMarker with the frame end: each segment length is checked against end before p moves past it,
-// so a marker that runs past the frame fails here and no later case reads beyond the frame.
-static ASDCP::Result_t
-h__GetNextMarker(const byte_t*& p, const byte_t* end, ASDCP::JP2K::Marker& Marker)
-{
-  if ( end - p < 2 || p[0] != 0xff )
-    return ASDCP::RESULT_FAIL;
-
-  Marker.m_Type = (ASDCP::JP2K::Marker_t)(0xff00 | p[1]);
-  Marker.m_IsSegment = Marker.m_Type != ASDCP::JP2K::MRK_SOC && Marker.m_Type != ASDCP::JP2K::MRK_SOD
-    && Marker.m_Type != ASDCP::JP2K::MRK_EOC;
-  p += 2;
-
-  if ( ! Marker.m_IsSegment )
-    return ASDCP::RESULT_OK;
-
-  if ( end - p < 2 )
-    return ASDCP::RESULT_FAIL;
-
-  ui32_t length = ((ui32_t)p[0] << 8) | p[1];
-
-  if ( length < 2 || length - 2 > (ui32_t)(end - (p + 2)) )
-    return ASDCP::RESULT_FAIL;
-
-  Marker.m_DataSize = length - 2;
-  Marker.m_Data = p + 2;
-  p += 2 + Marker.m_DataSize;
-  return ASDCP::RESULT_OK;
-}
-
 ASDCP::Result_t
 ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDesc, byte_t* start_of_data)
 {
@@ -137,13 +107,16 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
   PDesc.Profile.N = 0;
   PDesc.CorrespondingProfile.N = 0;
 
+  bool seen_siz = false, seen_cod = false, seen_qcd = false;
+
   while ( p < end_p && ASDCP_SUCCESS(result) )
     {
-      result = h__GetNextMarker(p, end_p, NextMarker);
+      result = GetNextMarker(&p, end_p, NextMarker);
 
       if ( ASDCP_FAILURE(result) )
 	{
-	  result = RESULT_RAW_ESS;
+	  DefaultLogSink().Error("Malformed codestream marker at offset %u\n", (ui32_t)(p - FB.RoData()));
+	  result = ( result == RESULT_FORMAT ) ? RESULT_RAW_FORMAT : RESULT_RAW_ESS;
 	  break;
 	}
 
@@ -158,6 +131,14 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 
 	case MRK_SIZ:
 	  {
+	    // 45 bytes: the fixed fields and three components (36 + 3 * 3), so every read stays inside the segment
+	    if ( NextMarker.m_DataSize < 45 )
+	      {
+		DefaultLogSink().Error("SIZ length %u is below 45 bytes\n", NextMarker.m_DataSize);
+		return RESULT_RAW_FORMAT;
+	      }
+
+	    seen_siz = true;
 	    Accessor::SIZ SIZ_(NextMarker);
 	    PDesc.StoredWidth = SIZ_.Xsize();
 	    PDesc.StoredHeight = SIZ_.Ysize();
@@ -185,9 +166,22 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  break;
 
 	case MRK_COD:
+	  // Scod (1) + SGcod (4) + SPcod (5) is the shortest legal COD data
+	  if ( NextMarker.m_DataSize < 10 )
+	    {
+	      DefaultLogSink().Error("COD length %u is below the 10 bytes of Scod, SGcod and SPcod\n", NextMarker.m_DataSize);
+	      return RESULT_RAW_FORMAT;
+	    }
+
 	  // a COD longer than the struct is rejected: cutting it here would make the written MXF value differ from the essence
 	  if ( ! JP2K::CopyCodingStyleDefault(PDesc.CodingStyleDefault, NextMarker.m_Data, NextMarker.m_DataSize) )
-	    return RESULT_RAW_FORMAT;
+	    {
+	      DefaultLogSink().Error("COD length %u exceeds the CodingStyleDefault struct (%lu bytes)\n",
+				     NextMarker.m_DataSize, (unsigned long)sizeof(CodingStyleDefault_t));
+	      return RESULT_RAW_FORMAT;
+	    }
+
+	  seen_cod = true;
 	  break;
 
 	case MRK_QCD:
@@ -205,13 +199,27 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	      return RESULT_RAW_FORMAT;
 	    }
 
+	  seen_qcd = true;
 	  memcpy(&PDesc.QuantizationDefault, NextMarker.m_Data, NextMarker.m_DataSize);
 	  PDesc.QuantizationDefault.SPqcdLength = NextMarker.m_DataSize - 1;
 	  break;
 
 	case MRK_CAP:
 	  {
+	    // Pcap is 4 bytes; the accessor reads it before anything else
+	    if ( NextMarker.m_DataSize < 4 )
+	      {
+		DefaultLogSink().Error("CAP length %u is below the 4 bytes of Pcap\n", NextMarker.m_DataSize);
+		return RESULT_RAW_FORMAT;
+	      }
+
 	    Accessor::CAP CAP_(NextMarker);
+
+	    if ( CAP_.N() > JP2K::MaxCapabilities )
+	      {
+		DefaultLogSink().Error("CAP holds %u Ccap values, the maximum is %d\n", (unsigned)CAP_.N(), JP2K::MaxCapabilities);
+		return RESULT_RAW_FORMAT;
+	      }
 	    
 			PDesc.ExtendedCapabilities.Pcap = CAP_.pcap();
 
@@ -273,6 +281,13 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  break;
 
 	}
+    }
+
+  // a codestream without the main-header SIZ, COD and QCD is not a usable picture; fail instead of returning zeros
+  if ( ASDCP_SUCCESS(result) && ! ( seen_siz && seen_cod && seen_qcd ) )
+    {
+      DefaultLogSink().Error("Codestream main header lacks SIZ, COD or QCD\n");
+      return RESULT_RAW_FORMAT;
     }
 
   return result;

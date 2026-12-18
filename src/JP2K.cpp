@@ -68,6 +68,45 @@ ASDCP::JP2K::GetNextMarker(const byte_t** buf, JP2K::Marker& Marker)
   return ASDCP::RESULT_OK;
 }
 
+//
+ASDCP::Result_t
+ASDCP::JP2K::GetNextMarker(const byte_t** buf, const byte_t* end, JP2K::Marker& Marker)
+{
+  assert((buf != 0) && (*buf != 0 ));
+
+  if ( end - *buf < 2 || (*buf)[0] != 0xff )
+    return ASDCP::RESULT_FAIL;
+
+  Marker.m_Type = (Marker_t)(0xff00 | (*buf)[1]);
+  Marker.m_IsSegment = Marker.m_Type != MRK_SOC && Marker.m_Type != MRK_SOD && Marker.m_Type != MRK_EOC;
+  *buf += 2;
+
+  if ( ! Marker.m_IsSegment )
+    return ASDCP::RESULT_OK;
+
+  if ( end - *buf < 2 )
+    return ASDCP::RESULT_FAIL;
+
+  ui32_t length = ((ui32_t)(*buf)[0] << 8) | (*buf)[1];
+
+  if ( length < 2 )
+    {
+      DefaultLogSink().Error("Marker %04x: segment length %u is below 2\n", (unsigned)Marker.m_Type, length);
+      return ASDCP::RESULT_FORMAT;
+    }
+
+  if ( length - 2 > (ui32_t)(end - (*buf + 2)) )
+    {
+      DefaultLogSink().Error("Marker %04x: segment length %u runs past the frame\n", (unsigned)Marker.m_Type, length);
+      return ASDCP::RESULT_FORMAT;
+    }
+
+  Marker.m_DataSize = length - 2;
+  Marker.m_Data = *buf + 2;
+  *buf += 2 + Marker.m_DataSize;
+  return ASDCP::RESULT_OK;
+}
+
 
 //-------------------------------------------------------------------------------------------------------
 //
