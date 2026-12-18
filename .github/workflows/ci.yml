@@ -24,6 +24,37 @@ jobs:
     - name: make
       run: make
 
+  # the configure options and the install of upstream's .gitlab-ci.yml (staged, without its
+  # /opt/cinecert prefix)
+  build_ubuntu_autoconf_dev_headers_xerces:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: dependencies
+      run: sudo apt-get update && sudo apt-get install -y
+        libxerces-c-dev
+    - name: autoreconf
+      run: autoreconf -if
+    - name: configure
+      run: ./configure --enable-as-02 --enable-dev-headers --with-xerces
+    - name: Xerces-C and OpenSSL found
+      run: grep -q -- '-DHAVE_XERCES_C=1' src/Makefile && grep -q -- '-DHAVE_OPENSSL=1' src/Makefile
+    - name: make
+      run: make
+    - name: make install
+      run: make install DESTDIR="$RUNNER_TEMP/stage"
+    - name: dev headers installed
+      run: test -f "$RUNNER_TEMP/stage/usr/local/include/MXF.h"
+    # keep check_PROGRAMS and the two shell lists in step with src/Makefile.am: check_PROGRAMS
+    # leaves out tt-xform (tt-xform.cpp is missing upstream), the shell lists leave out the
+    # tests that need the DCPd1-M1 media, which are not in the repository
+    - name: make check
+      run: make -C src check
+        check_PROGRAMS="asdcp-mem-test path-test asdcp-version fips-186-rng-test as-02-iab-readframe-test"
+        TEST_SHELL_FILES_BASE=gen-tst.sh TEST_SHELL_FILES_OPENSSL=rng-tst.sh
+
   build_ubuntu_cmake:
 
     runs-on: ubuntu-latest
