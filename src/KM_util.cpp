@@ -1165,9 +1165,16 @@ Kumu::ByteString::Append(const ByteString& Buf)
 {
   Result_t result = RESULT_OK;
   ui32_t diff = m_Capacity - m_Length;
+  ui64_t need = (ui64_t)m_Length + Buf.Length();
+
+  if ( need > 0xffffffffUL )
+    return RESULT_ALLOC;
 
   if ( diff < Buf.Length() )
-    result = Capacity(m_Capacity + Buf.Length());
+    {
+      ui64_t grow = (ui64_t)m_Capacity + Buf.Length();
+      result = Capacity((ui32_t)( grow > 0xffffffffUL ? need : grow ));
+    }
 
   if ( KM_SUCCESS(result) )
     {
@@ -1184,9 +1191,16 @@ Kumu::ByteString::Append(const byte_t* buf, ui32_t buf_len)
 {
   Result_t result = RESULT_OK;
   ui32_t diff = m_Capacity - m_Length;
+  ui64_t need = (ui64_t)m_Length + buf_len;
+
+  if ( need > 0xffffffffUL )
+    return RESULT_ALLOC;
 
   if ( diff < buf_len )
-    result = Capacity(m_Capacity + buf_len);
+    {
+      ui64_t grow = (ui64_t)m_Capacity + buf_len;
+      result = Capacity((ui32_t)( grow > 0xffffffffUL ? need : grow ));
+    }
 
   if ( KM_SUCCESS(result) )
     {

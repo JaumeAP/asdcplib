@@ -153,7 +153,13 @@ AS_02::MXF::AS02IndexReader::InitFromFile(const Kumu::IFileReader& reader, const
 	  // slurp up the remainder of the partition
 	  ui32_t read_count = 0;
 
-	  assert (plain_part.IndexByteCount <= 0xFFFFFFFFL);
+	  if ( plain_part.IndexByteCount > 0xFFFFFFFFL
+	       || (ui64_t)m_IndexSegmentData.Length() + plain_part.IndexByteCount > 0xFFFFFFFFL )
+	    {
+	      DefaultLogSink().Error("Index segments larger than 4 GB\n");
+	      return RESULT_AS02_FORMAT;
+	    }
+
 	  ui32_t bytes_this_partition = (ui32_t)plain_part.IndexByteCount;
 
 	  result = m_IndexSegmentData.Capacity(m_IndexSegmentData.Length() + bytes_this_partition);

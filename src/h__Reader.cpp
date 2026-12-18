@@ -239,6 +239,21 @@ ASDCP::KLReader::ReadKLFromFile(Kumu::IFileReader& Reader)
 //
 
 
+// Reads the BER length of an EKLV field and checks it against test_value, as
+// Kumu::read_test_BER does, but only when the BER bytes fit before end_p; then
+// checks that value_len bytes of value follow before end_p.
+static bool
+read_test_EKLV_BER(byte_t** p, const byte_t* end_p, ui64_t test_value, ui64_t value_len)
+{
+  if ( *p >= end_p || (ui64_t)(end_p - *p) < (ui64_t)( **p & 0x0f ) + 1 )
+    return false;
+
+  if ( ! Kumu::read_test_BER(p, test_value) )
+    return false;
+
+  return (ui64_t)(end_p - *p) >= value_len;
+}
+
 // base subroutine for reading a KLV packet, assumes file position is at the first byte of the packet
 Result_t
 ASDCP::Read_EKLV_Packet(Kumu::IFileReader& File, const ASDCP::Dictionary& Dict,
@@ -266,7 +281,9 @@ ASDCP::Read_EKLV_Packet(Kumu::IFileReader& File, const ASDCP::Dictionary& Dict,
 
       // read encrypted triplet value into internal buffer
       assert(PacketLength <= 0xFFFFFFFFL);
-      CtFrameBuf.Capacity((ui32_t) PacketLength);
+      if ( ASDCP_FAILURE(CtFrameBuf.Capacity((ui32_t) PacketLength)) )
+	return RESULT_ALLOC;
+
       ui32_t read_count;
       result = File.Read(CtFrameBuf.Data(), (ui32_t) PacketLength, &read_count);
 
@@ -283,9 +300,10 @@ ASDCP::Read_EKLV_Packet(Kumu::IFileReader& File, const ASDCP::Dictionary& Dict,
 
       // should be const but mxflib::ReadBER is not
       byte_t* ess_p = CtFrameBuf.Data();
+      const byte_t* end_p = ess_p + PacketLength;
 
       // read context ID length
-      if ( ! Kumu::read_test_BER(&ess_p, UUIDlen) )
+      if ( ! read_test_EKLV_BER(&ess_p, end_p, UUIDlen, UUIDlen) )
 	return RESULT_FORMAT;
 
       // test the context ID
@@ -297,14 +315,14 @@ ASDCP::Read_EKLV_Packet(Kumu::IFileReader& File, const ASDCP::Dictionary& Dict,
       ess_p += UUIDlen;
 
       // read PlaintextOffset length
-      if ( ! Kumu::read_test_BER(&ess_p, sizeof(ui64_t)) )
+      if ( ! read_test_EKLV_BER(&ess_p, end_p, sizeof(ui64_t), sizeof(ui64_t)) )
 	return RESULT_FORMAT;
 
       ui32_t PlaintextOffset = (ui32_t)KM_i64_BE(Kumu::cp2i<ui64_t>(ess_p));
       ess_p += sizeof(ui64_t);
 
       // read essence UL length
-      if ( ! Kumu::read_test_BER(&ess_p, SMPTE_UL_LENGTH) )
+      if ( ! read_test_EKLV_BER(&ess_p, end_p, SMPTE_UL_LENGTH, SMPTE_UL_LENGTH) )
 	return RESULT_FORMAT;
 
       // test essence UL
@@ -328,12 +346,18 @@ ASDCP::Read_EKLV_Packet(Kumu::IFileReader& File, const ASDCP::Dictionary& Dict,
       ess_p += SMPTE_UL_LENGTH;
 
       // read SourceLength length
-      if ( ! Kumu::read_test_BER(&ess_p, sizeof(ui64_t)) )
+      if ( ! read_test_EKLV_BER(&ess_p, end_p, sizeof(ui64_t), sizeof(ui64_t)) )
 	return RESULT_FORMAT;
 
       ui32_t SourceLength = (ui32_t)KM_i64_BE(Kumu::cp2i<ui64_t>(ess_p));
       ess_p += sizeof(ui64_t);
       assert(SourceLength);
+
+      if ( PlaintextOffset > SourceLength )
+	{
+	  DefaultLogSink().Error("PlaintextOffset %u is larger than SourceLength %u\n", PlaintextOffset, SourceLength);
+	  return RESULT_FORMAT;
+	}
 	  
       if ( FrameBuf.Capacity() < SourceLength )
 	{
@@ -342,17 +366,16 @@ ASDCP::Read_EKLV_Packet(Kumu::IFileReader& File, const ASDCP::Dictionary& Dict,
 	}
 
       ui32_t esv_length = calc_esv_length(SourceLength, PlaintextOffset);
+      ui32_t tmp_len = esv_length + (Info.UsesHMAC ? klv_intpack_size : 0);
 
       // read ESV length
-      if ( ! Kumu::read_test_BER(&ess_p, esv_length) )
+      if ( ! read_test_EKLV_BER(&ess_p, end_p, esv_length, 0) )
 	{
 	  DefaultLogSink().Error("read_test_BER did not return %u\n", esv_length);
 	  return RESULT_FORMAT;
 	}
 
-      ui32_t tmp_len = esv_length + (Info.UsesHMAC ? klv_intpack_size : 0);
-
-      if ( PacketLength < tmp_len )
+      if ( (ui64_t)(end_p - ess_p) < tmp_len )
 	{
 	  DefaultLogSink().Error("Frame length is larger than EKLV packet length.\n");
 	  return RESULT_FORMAT;

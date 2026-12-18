@@ -243,6 +243,13 @@ endif(WIN32)
 add_test(NAME as-02-iab-readframe-test
          COMMAND as-02-iab-readframe-test ${CMAKE_CURRENT_BINARY_DIR}/as-02-iab-readframe-test.mxf)
 
+add_executable(reader-bounds-test "reader-bounds-test.cpp")
+target_link_libraries(reader-bounds-test general libas02)
+if(WIN32)
+	target_link_libraries(reader-bounds-test general Advapi32.lib)
+endif(WIN32)
+add_test(NAME reader-bounds-test COMMAND reader-bounds-test)
+
 add_executable(fixture-mxf-test "fixture-mxf-test.cpp")
 target_link_libraries(fixture-mxf-test general libas02)
 target_compile_definitions(fixture-mxf-test PRIVATE TEST_AS_02)

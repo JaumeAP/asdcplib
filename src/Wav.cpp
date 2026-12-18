@@ -154,7 +154,7 @@ ASDCP::Wav::SimpleWaveHeader::ReadFromBuffer(const byte_t* buf, ui32_t buf_len, 
 
   fourcc test_fcc;
 
-  while ( p < end_p )
+  while ( end_p - p >= 8 ) // a chunk header is 8 bytes
     {
       test_fcc = fourcc(p); p += 4;
       ui32_t chunk_size = KM_i32_LE(Kumu::cp2i<ui32_t>(p)); p += sizeof(ui32_t);
@@ -176,6 +176,12 @@ ASDCP::Wav::SimpleWaveHeader::ReadFromBuffer(const byte_t* buf, ui32_t buf_len, 
 
       if ( test_fcc == FCC_fmt_ )
 	{
+	  if ( chunk_size < 16 || end_p - p < 16 )
+	    {
+	      DefaultLogSink().Error("fmt chunk too short: %u\n", chunk_size);
+	      return RESULT_RAW_FORMAT;
+	    }
+
 	  ui16_t format = KM_i16_LE(Kumu::cp2i<ui16_t>(p)); p += 2;
 
 	  if ( format != ASDCP_WAVE_FORMAT_PCM && format != ASDCP_WAVE_FORMAT_EXTENSIBLE )
@@ -189,12 +195,13 @@ ASDCP::Wav::SimpleWaveHeader::ReadFromBuffer(const byte_t* buf, ui32_t buf_len, 
 	  avgbps = KM_i32_LE(Kumu::cp2i<ui32_t>(p)); p += sizeof(ui32_t);
 	  blockalign = KM_i16_LE(Kumu::cp2i<ui16_t>(p)); p += sizeof(ui16_t);
 	  bitspersample = KM_i16_LE(Kumu::cp2i<ui16_t>(p)); p += sizeof(ui16_t);
-	  p += chunk_size - 16 + chunk_pad; // 16 is the number of bytes read in this block
+	  chunk_size -= 16; // 16 is the number of bytes read in this block
 	}
-      else
-	{
-	  p += chunk_size + chunk_pad;
-	}
+
+      if ( (ui64_t)chunk_size + chunk_pad > (ui64_t)(end_p - p) )
+	break; // the next chunk starts past the buffer
+
+      p += chunk_size + chunk_pad;
     }
 
   if ( *data_start == 0 ) // can't have no data!
@@ -328,13 +335,19 @@ ASDCP::AIFF::SimpleAIFFHeader::ReadFromBuffer(const byte_t* buf, ui32_t buf_len,
 
   fourcc test_fcc;
 
-  while ( p < end_p )
+  while ( end_p - p >= 8 ) // a chunk header is 8 bytes
     {
       test_fcc = fourcc(p); p += 4;
       ui32_t chunk_size = KM_i32_BE(Kumu::cp2i<ui32_t>(p)); p += sizeof(ui32_t);
 
       if ( test_fcc == FCC_COMM )
 	{
+	  if ( chunk_size < 18 || end_p - p < 18 )
+	    {
+	      DefaultLogSink().Error("COMM chunk too short: %u\n", chunk_size);
+	      return RESULT_RAW_FORMAT;
+	    }
+
 	  numChannels = KM_i16_BE(Kumu::cp2i<ui16_t>(p)); p += sizeof(ui16_t);
 	  numSampleFrames = KM_i32_BE(Kumu::cp2i<ui32_t>(p)); p += sizeof(ui32_t);
 	  sampleSize = KM_i16_BE(Kumu::cp2i<ui16_t>(p)); p += sizeof(ui16_t);
@@ -349,8 +362,20 @@ ASDCP::AIFF::SimpleAIFFHeader::ReadFromBuffer(const byte_t* buf, ui32_t buf_len,
               return RESULT_RAW_FORMAT;
             }
 
+	  if ( chunk_size < 8 || end_p - p < 8 )
+	    {
+	      DefaultLogSink().Error("SSND chunk too short: %u\n", chunk_size);
+	      return RESULT_RAW_FORMAT;
+	    }
+
 	  ui32_t offset = KM_i32_BE(Kumu::cp2i<ui32_t>(p)); p += sizeof(ui32_t);
 	  p += 4; // blockSize;
+
+	  if ( offset > chunk_size - 8 )
+	    {
+	      DefaultLogSink().Error("SSND offset %u larger than the chunk\n", offset);
+	      return RESULT_RAW_FORMAT;
+	    }
 
 	  data_len = chunk_size - 8;
 	  *data_start = (p - buf) + offset;
@@ -358,7 +383,11 @@ ASDCP::AIFF::SimpleAIFFHeader::ReadFromBuffer(const byte_t* buf, ui32_t buf_len,
 	}
       else
 	{
-	  p += chunk_size + (chunk_size % 2); // an odd-sized chunk is followed by a pad byte
+	  // an odd-sized chunk is followed by a pad byte
+	  if ( (ui64_t)chunk_size + (chunk_size % 2) > (ui64_t)(end_p - p) )
+	    break; // the next chunk starts past the buffer
+
+	  p += chunk_size + (chunk_size % 2);
 	}
     }
 

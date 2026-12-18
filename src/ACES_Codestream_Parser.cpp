@@ -46,6 +46,25 @@ AS_02::Result_t AS_02::ACES::ParseMetadataIntoDesc(const FrameBuffer &FB, Pictur
   if(ASDCP_FAILURE(result)) return result;
   result = CheckVersionField(&p);
   if(ASDCP_FAILURE(result)) return result;
+
+  // The attribute walkers below have no end pointer: check the whole header first.
+  for(const byte_t* q = p;;)
+  {
+    if(q >= end_p) { DefaultLogSink().Error("ACES header runs past the frame.\n"); return RESULT_FAIL; }
+    if(*q == 0x00) break; // end of header
+    for(int field = 0; field < 2; ++field) // attribute name, then type name, each NUL-terminated
+    {
+      const byte_t* nul = (const byte_t*)memchr(q, 0, end_p - q);
+      if(nul == NULL || nul - q > 255) { DefaultLogSink().Error("Bad ACES attribute name.\n"); return RESULT_FAIL; }
+      q = nul + 1;
+    }
+    if(end_p - q < 4) { DefaultLogSink().Error("ACES header runs past the frame.\n"); return RESULT_FAIL; }
+    i32_t size = KM_i32_LE(Kumu::cp2i<i32_t>(q));
+    q += 4;
+    if(size < 0 || size > end_p - q) { DefaultLogSink().Error("Bad ACES attribute size.\n"); return RESULT_FAIL; }
+    q += size;
+  }
+
   NextAttribute.Move(p);
 
   while(p < end_p && ASDCP_SUCCESS(result)) {

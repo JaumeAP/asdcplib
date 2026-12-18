@@ -352,6 +352,12 @@ as_02_iab_readframe_test_LDADD = libas02.la libasdcp.la libkumu.la
 TESTS += as-02-iab-readframe-test
 # default output file of the test, which make check runs without arguments
 CLEANFILES += as-02-iab-readframe-test.mxf
+# readers stay inside the bytes they were given (EKLV, ACES, AIFF, WAV)
+check_PROGRAMS += reader-bounds-test
+reader_bounds_test_SOURCES = reader-bounds-test.cpp
+reader_bounds_test_CPPFLAGS = $(AM_CPPFLAGS) -DASDCP_PLATFORM=\"@host@\"
+reader_bounds_test_LDADD = libas02.la libasdcp.la libkumu.la
+TESTS += reader-bounds-test
 endif
 
 # MCA configuration string parser

@@ -254,6 +254,7 @@ AS_02::Result_t AS_02::ACES::Attribute::GetValueAsBasicType(real64_t &value) con
 AS_02::Result_t AS_02::ACES::Attribute::GetValueAsBox2i(box2i &value) const
 {
 
+  if(mValueSize < 16) return RESULT_FAIL;
   ACESDataAccessor::AsBox2i(mpValue, value);
   return RESULT_OK;
 }
@@ -268,6 +269,7 @@ AS_02::Result_t AS_02::ACES::Attribute::GetValueAsChlist(chlist &value) const
 AS_02::Result_t AS_02::ACES::Attribute::GetValueAsChromaticities(chromaticities &value) const
 {
 
+  if(mValueSize < 32) return RESULT_FAIL;
   ACESDataAccessor::AsChromaticities(mpValue, value);
   return RESULT_OK;
 }
@@ -275,6 +277,7 @@ AS_02::Result_t AS_02::ACES::Attribute::GetValueAsChromaticities(chromaticities 
 AS_02::Result_t AS_02::ACES::Attribute::GetValueAsKeycode(keycode &value) const
 {
 
+  if(mValueSize < 28) return RESULT_FAIL;
   ACESDataAccessor::AsKeycode(mpValue, value);
   return RESULT_OK;
 }
@@ -282,6 +285,7 @@ AS_02::Result_t AS_02::ACES::Attribute::GetValueAsKeycode(keycode &value) const
 AS_02::Result_t AS_02::ACES::Attribute::GetValueAsRational(ASDCP::Rational &value) const
 {
 
+  if(mValueSize < 8) return RESULT_FAIL;
   ACESDataAccessor::AsRational(mpValue, value);
   return RESULT_OK;
 }
@@ -303,6 +307,7 @@ AS_02::Result_t AS_02::ACES::Attribute::GetValueAsStringVector(stringVector &val
 AS_02::Result_t AS_02::ACES::Attribute::GetValueAsV2f(v2f &value) const
 {
 
+  if(mValueSize < 8) return RESULT_FAIL;
   ACESDataAccessor::AsV2f(mpValue, value);
   return RESULT_OK;
 }
@@ -310,6 +315,7 @@ AS_02::Result_t AS_02::ACES::Attribute::GetValueAsV2f(v2f &value) const
 AS_02::Result_t AS_02::ACES::Attribute::GetValueAsV3f(v3f &value) const
 {
 
+  if(mValueSize < 12) return RESULT_FAIL;
   ACESDataAccessor::AsV3f(mpValue, value);
   return RESULT_OK;
 }
@@ -317,6 +323,7 @@ AS_02::Result_t AS_02::ACES::Attribute::GetValueAsV3f(v3f &value) const
 AS_02::Result_t AS_02::ACES::Attribute::GetValueAsTimecode(timecode &value) const
 {
 
+  if(mValueSize < 8) return RESULT_FAIL;
   ACESDataAccessor::AsTimecode(mpValue, value);
   return RESULT_OK;
 }
@@ -422,11 +429,11 @@ void AS_02::ACES::ACESDataAccessor::AsBox2i(const byte_t *buf, box2i &value)
 void AS_02::ACES::ACESDataAccessor::AsChlist(const byte_t *buf, ui32_t size, chlist &value)
 {
 
-  const byte_t *end = buf + size - 1;
-  while(buf < end)
+  const byte_t *end = buf + size;
+  while(end - buf > 1) // the list ends with a NUL byte
   {
     const byte_t *ptmp = buf;
-    while(*buf != 0x00 && buf - ptmp < 256) { buf++; }
+    while(buf < end && *buf != 0x00 && buf - ptmp < 256) { buf++; }
     if(buf - ptmp < 1)
     {
        Kumu::DefaultLogSink().Error("Size of name == 0 Bytes\n");
@@ -435,6 +442,11 @@ void AS_02::ACES::ACESDataAccessor::AsChlist(const byte_t *buf, ui32_t size, chl
     else if(buf - ptmp > 255)
     {
        Kumu::DefaultLogSink().Error("Size of name > 255 Bytes\n");
+       return;
+    }
+    if(end - buf < 17)
+    {
+       Kumu::DefaultLogSink().Error("Channel entry runs past the attribute\n");
        return;
     }
     channel ch;
@@ -493,15 +505,15 @@ void AS_02::ACES::ACESDataAccessor::AsString(const byte_t *buf, ui32_t size, std
 void AS_02::ACES::ACESDataAccessor::AsStringVector(const byte_t *buf, ui32_t size, stringVector &value)
 {
 
-  const byte_t *end = buf + size - 1;
-  while(buf < end)
+  // OpenEXR stringvector: each string is a little-endian int32 length, then its bytes.
+  const byte_t *end = buf + size;
+  while ( end - buf >= 4 )
   {
     i32_t str_length = KM_i32_LE(Kumu::cp2i<i32_t>(buf));
-    std::string str;
-    str.assign((const char*)buf, str_length);
-    value.push_back(str);
-    if(buf + str_length >= end) break;
-    else buf += str_length;
+    buf += 4;
+    if ( str_length < 0 || str_length > end - buf ) break;
+    value.push_back(std::string((const char*)buf, str_length));
+    buf += str_length;
   }
 }
 
