@@ -412,14 +412,21 @@ test_j2k_desc()
   MXF::J2KExtendedCapabilitiesType caps;
   caps.Pcap = 0x00020000;                // EncodeString writes nothing unless Pcap is set
   for ( int i = 0; i < 40; ++i )
-    caps.Ccap.push_back(Kumu::ArchivableUi16(1));
+    caps.Ccap.push_back(Kumu::ArchivableUi16(ui16_t(i + 1)));
   byte_t buf[256];
   Kumu::MemIOWriter writer(buf, sizeof(buf));
   check(caps.Archive(&writer), "J2K capabilities: archived");
   Kumu::MemIOReader reader(buf, writer.Length());
   MXF::J2KExtendedCapabilitiesType read_caps;
+  // wire format: Pcap, then the count (40) and the item size (2), then the values
+  const byte_t wire_head[12] = { 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x28, 0x00, 0x00, 0x00, 0x02 };
+  check(memcmp(buf, wire_head, sizeof(wire_head)) == 0, "J2K capabilities: archived header bytes");
   check(read_caps.Unarchive(&reader) && read_caps.Pcap == 0x00020000 && read_caps.Ccap.size() == 40,
-	"J2K capabilities: round trip keeps Pcap and all 40 values");
+	"J2K capabilities: round trip keeps Pcap and the count");
+  bool values_ok = read_caps.Ccap.size() == 40;
+  for ( size_t i = 0; values_ok && i < read_caps.Ccap.size(); ++i )
+    values_ok = read_caps.Ccap[i].value == ui16_t(i + 1);
+  check(values_ok, "J2K capabilities: round trip keeps every value in order");
   char caps_str[128];
   caps.EncodeString(caps_str, sizeof(caps_str)); // 32 entries of "01." fit in the 96-byte string
   check(strlen(caps_str) == 95, "J2K capabilities: EncodeString writes at most MaxCapabilities values");
