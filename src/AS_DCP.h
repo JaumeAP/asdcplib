@@ -1108,6 +1108,9 @@ namespace ASDCP {
       // A longer value is cut and the function returns false, without logging; the caller decides whether to log or reject.
       bool CopyCodingStyleDefault(CodingStyleDefault_t& dst, const byte_t* data, ui32_t len);
 
+      // Fills dst from a PictureComponentSizing value; logs and copies nothing for another length.
+      void CopyImageComponents(ImageComponent_t* dst, const byte_t* data, ui32_t len);
+
       struct ExtendedCapabilities_t // ISO 15444-1 Annex A.5.2
       {
 	ui32_t  Pcap; // Pcap = 0 means that no extended capabilities are required

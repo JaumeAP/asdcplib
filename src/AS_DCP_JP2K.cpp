@@ -414,6 +414,20 @@ ASDCP::JP2K::CopyCodingStyleDefault(CodingStyleDefault_t& dst, const byte_t* dat
   return fits;
 }
 
+// Copies the picture components from a PictureComponentSizing value: an 8-byte header, then 3 bytes per component.
+// Any other length is logged and copies nothing.
+void
+ASDCP::JP2K::CopyImageComponents(ImageComponent_t* dst, const byte_t* data, ui32_t len)
+{
+  if ( len != 17 ) // ( 2 * sizeof(ui32_t) ) + 3 components * 3 byte each
+    {
+      DefaultLogSink().Warn("Unexpected PictureComponentSizing size: %u, should be 17.\n", len);
+      return;
+    }
+
+  memcpy(dst, data + 8, len - 8);
+}
+
 //
 ASDCP::Result_t
 ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  EssenceDescriptor,
@@ -446,16 +460,8 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
   PDesc.Csize   = EssenceSubDescriptor.Csize;
 
   // PictureComponentSizing
-  ui32_t tmp_size = EssenceSubDescriptor.PictureComponentSizing.const_get().Length();
-
-  if ( tmp_size == 17 ) // ( 2 * sizeof(ui32_t) ) + 3 components * 3 byte each
-    {
-      memcpy(&PDesc.ImageComponents, EssenceSubDescriptor.PictureComponentSizing.const_get().RoData() + 8, tmp_size - 8);
-    }
-  else
-    {
-      DefaultLogSink().Warn("Unexpected PictureComponentSizing size: %u, should be 17.\n", tmp_size);
-    }
+  const Kumu::ByteString& sizing = EssenceSubDescriptor.PictureComponentSizing.const_get();
+  CopyImageComponents(PDesc.ImageComponents, sizing.RoData(), sizing.Length());
 
   // The fixed-size PDesc fields below are filled from file data: reject QuantizationDefault, Ccap and
   // the profile lists that do not fit. CodingStyleDefault is cut instead (see CopyCodingStyleDefault).

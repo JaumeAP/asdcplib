@@ -92,6 +92,20 @@ public:
   }
 };
 
+// The shortest data of a segment that the parser reads at fixed offsets; 0 when no fixed read happens.
+static ui32_t
+h__MinimumDataSize(ASDCP::JP2K::Marker_t type)
+{
+  switch ( type )
+    {
+    case ASDCP::JP2K::MRK_SIZ: return 45;  // 36 fixed bytes + 3 components * 3
+    case ASDCP::JP2K::MRK_COD: return 10;  // Scod + SGcod + SPcod
+    case ASDCP::JP2K::MRK_QCD: return 3;   // Sqcd + one SPqcd pair
+    case ASDCP::JP2K::MRK_CAP: return 4;   // Pcap
+    default: return 0;
+    }
+}
+
 ASDCP::Result_t
 ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDesc, byte_t* start_of_data)
 {
@@ -120,6 +134,13 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  break;
 	}
 
+      if ( NextMarker.m_DataSize < h__MinimumDataSize(NextMarker.m_Type) )
+	{
+	  DefaultLogSink().Error("%s length %u is below %u bytes\n", GetMarkerString(NextMarker.m_Type),
+				 NextMarker.m_DataSize, h__MinimumDataSize(NextMarker.m_Type));
+	  return RESULT_RAW_FORMAT;
+	}
+
       switch ( NextMarker.m_Type )
 	{
 	case MRK_SOD:
@@ -131,13 +152,6 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 
 	case MRK_SIZ:
 	  {
-	    // 45 bytes: the fixed fields and three components (36 + 3 * 3), so every read stays inside the segment
-	    if ( NextMarker.m_DataSize < 45 )
-	      {
-		DefaultLogSink().Error("SIZ length %u is below 45 bytes\n", NextMarker.m_DataSize);
-		return RESULT_RAW_FORMAT;
-	      }
-
 	    seen_siz = true;
 	    Accessor::SIZ SIZ_(NextMarker);
 	    PDesc.StoredWidth = SIZ_.Xsize();
@@ -166,13 +180,6 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  break;
 
 	case MRK_COD:
-	  // Scod (1) + SGcod (4) + SPcod (5) is the shortest legal COD data
-	  if ( NextMarker.m_DataSize < 10 )
-	    {
-	      DefaultLogSink().Error("COD length %u is below the 10 bytes of Scod, SGcod and SPcod\n", NextMarker.m_DataSize);
-	      return RESULT_RAW_FORMAT;
-	    }
-
 	  // a COD longer than the struct is rejected: cutting it here would make the written MXF value differ from the essence
 	  if ( ! JP2K::CopyCodingStyleDefault(PDesc.CodingStyleDefault, NextMarker.m_Data, NextMarker.m_DataSize) )
 	    {
@@ -187,12 +194,6 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	case MRK_QCD:
 	  memset(&PDesc.QuantizationDefault, 0, sizeof(QuantizationDefault_t));
 
-	  if ( NextMarker.m_DataSize < 3 ) // ( Sqcd = 8 bits, SPqcd = 8 bits ) == 2 bytes, error if not greater
-	    {
-	      DefaultLogSink().Error("No quantization signaled. QCD size=%u.\n", NextMarker.m_DataSize);
-	      return RESULT_RAW_FORMAT;
-	    }
-	  
 	  if ( NextMarker.m_DataSize > MaxDefaults )
 	    {
 	      DefaultLogSink().Error("Quantization Default length exceeds maximum %d\n", NextMarker.m_DataSize);
@@ -206,13 +207,6 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 
 	case MRK_CAP:
 	  {
-	    // Pcap is 4 bytes; the accessor reads it before anything else
-	    if ( NextMarker.m_DataSize < 4 )
-	      {
-		DefaultLogSink().Error("CAP length %u is below the 4 bytes of Pcap\n", NextMarker.m_DataSize);
-		return RESULT_RAW_FORMAT;
-	      }
-
 	    Accessor::CAP CAP_(NextMarker);
 
 	    if ( CAP_.N() > JP2K::MaxCapabilities )

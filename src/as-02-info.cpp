@@ -310,19 +310,9 @@ class MyPictureDescriptor : public JP2K::PictureDescriptor
 	fprintf(stream, "    ImageComponents: (max=%d)\n", JP2K::MaxComponents);
 
 	//
-	ui32_t component_sizing = m_JP2KSubDescriptor->PictureComponentSizing.const_get().Length();
 	JP2K::ImageComponent_t image_components[JP2K::MaxComponents] = {};
-
-	if ( component_sizing == 17 ) // ( 2 * sizeof(ui32_t) ) + 3 components * 3 byte each
-	  {
-	    memcpy(&image_components,
-		   m_JP2KSubDescriptor->PictureComponentSizing.const_get().RoData() + 8,
-		   component_sizing - 8);
-	  }
-	else
-	  {
-	    DefaultLogSink().Warn("Unexpected PictureComponentSizing size: %u, should be 17.\n", component_sizing);
-	  }
+	const Kumu::ByteString& sizing = m_JP2KSubDescriptor->PictureComponentSizing.const_get();
+		JP2K::CopyImageComponents(image_components, sizing.RoData(), sizing.Length());
 
 	fprintf(stream, "  bits  h-sep v-sep\n");
 
