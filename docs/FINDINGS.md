@@ -1,6 +1,6 @@
 # Audit findings (2026-12-18)
 
-Findings of the conformance audit of nine SMPTE standards (`docs/conformance/`) and of the related code reading. Nothing here is fixed yet; this file is the work list for later. Line numbers refer to the `fix-warnings` branch at 396122a. Findings come from reading the code; only the BER one was confirmed by hand.
+Findings of the conformance audit of nine SMPTE standards (`docs/conformance/`) and of the related code reading. Section 6 records what has been fixed since; everything else is the work list for later. Line numbers refer to the `fix-warnings` branch at 396122a. Findings come from reading the code; only the BER one was confirmed by hand.
 
 ## 1. Standards referenced by the code
 
@@ -22,8 +22,8 @@ A snapshot taken when this file was last edited; `docs/conformance/matrix.json`,
 | ST 377-1    | 4   | 46         | 8       | 2              | 0          |
 | ST 377-4    | 0   | 23         | 3       | 2              | 0          |
 | ST 379-1    | 5   | 14         | 2       | 1              | 0          |
-| ST 381-1    | 3   | 18         | 6       | 3              | 0          |
-| ST 382      | 3   | 15         | 6       | 5              | 0          |
+| ST 381-1    | 4   | 18         | 5       | 3              | 0          |
+| ST 382      | 4   | 17         | 3       | 5              | 0          |
 | ST 390      | 0   | 22         | 1       | 3              | 1          |
 | ST 428-12   | 0   | 12         | 0       | 2              | 1          |
 | ST 2067-201 | 0   | 34         | 4       | 3              | 0          |
@@ -66,9 +66,9 @@ Most rows are `partly met` because no test checks them against the standard. `te
 1. MCA: the `chFSKSync` tag symbol is 9 characters, ST 377-4 allows 2 to 8 (`src/MXF.cpp:1987`) (ST377-4-09); the spoken language (default `en-US`, `src/MXF.h:525`, `asdcp-wrap.cpp:518-520`) is written on every channel including LFE, FSK and SLVS (ST377-4-20).
 1. MPEG-2 (`src/AS_DCP_MPEG2.cpp`):
    1. `MPEG2_VESWrappingFrame` ends in `60 00` (`src/MDD.cpp:69-70`); Table 6 wants byte 16 = 01h (ST381-1-07).
-   1. MaxGOP and BPictureCount are 1 byte (`src/Metadata.h:636-637`, `src/Metadata.cpp:2608, 2612`); the standard says UInt16 (ST381-1-12).
+   1. MaxGOP and BPictureCount are 1 byte (`src/Metadata.h:636-637`, `src/Metadata.cpp:2608, 2612`); the standard says UInt16 (ST381-1-12). Done: Uint16, `mpeg2-descriptor-test`.
    1. Temporal Offset is `-temporal_reference` (`:646`), correct only for I-only streams (ST381-1-17).
-   1. Index flags: random access from closed_gop alone and sequence-header bit from the GOP header (`:636-643`); offsets in `i8_t` wrap instead of clipping and bit 3 is never set (`:646-648`) (ST381-1-19, -20, -22).
+   1. Index flags: random access from closed_gop alone and sequence-header bit from the GOP header (`:636-643`); offsets in `i8_t` wrap instead of clipping and bit 3 is never set (`:646-648`) (ST381-1-19, -20, -22). Clipping is left out on purpose: `MXFReader::FrameType()` (`:286`) and the index dump (`src/Index.cpp:267`) decode the picture type with `Flags & 0x0f`, so with bit 3 set CineCert's own readers report P and B frames as I.
 1. WAV: the BWF `bext` chunk is dropped (`src/Wav.cpp:192-195`); no peak-envelope properties (the only dictionary entry has local tag 3D.0E where ST 382 Table A.1 says 3D.31, `src/MDD.cpp:722-724`); no Wave Audio Physical Descriptor (ST382-19, -20, -21). `asdcp-unwrap` writes a plain WAV (format 1) or RF64, never BWF.
 1. IAB descriptor: Reference Image Edit Rate, Reference Audio Alignment Level, MCA Title and Title Version are never written ("should") (ST2067-201-23, -29); MCAChannelID is not cleared on the soundfield subdescriptor.
 1. OP-Atom: the default `WriterInfo` (`src/AS_DCP.h:396`) is the Interop label set, which is not ST 390 conformant; only `LS_MXF_SMPTE` is. The reader matches all 16 bytes of the OP-Atom label, so a label with byte 14 = 01h to 03h falls back to `LS_MXF_UNKNOWN` (ST390-14, -15).
@@ -82,7 +82,7 @@ Most rows are `partly met` because no test checks them against the standard. `te
 
 The DCP and IMF track files that asdcplib writes for valid input today are what current servers and validators accept, so these fixes must leave those bytes unchanged. Each item below only (a) makes the reader accept more valid files, (b) rejects or corrects input that today produces a broken file, or (c) changes a file only on an error path. To prove it, wrap the `tests/` fixtures before and after the fix and compare the MXF files byte for byte (except the random UUIDs and dates).
 
-Done so far (checked by wrapping the fixtures with untouched upstream and with the fork: only the version string differs outside the random fields): WAV chunk padding (`data` length exact, pad byte skipped after odd chunks; test `wav-header-test`), 20-bit `CalcSampleSize`, the `DCAudioChannel_Rtrs` name. Also done, each with a test and the same byte comparison against upstream: the MCA string parser (last channel must be a channel label, unclosed group rejected; `mca-config-test`), AIFF input (little-endian samples, BlockAlign with channels, pad byte; `aiff-parser-test`), MaxGOP and BPictureCount as Uint16 (`mpeg2-descriptor-test`), MPEG-2 index offsets clipped with flag bit 3. Not done, on purpose: short-form BER lengths (ST377-1-25, ST379-1-06) stay rejected as in CineCert's `asdcplib`, which the DCI Compliance Test Plan uses as its reference tool and which ST 382, 381-1 and 422 back for essence (4-byte long form); a more lenient validator could hide a failure CineCert's tools report. Not done: local sets with BER lengths (ST377-1-27) and the index table without the Primer (ST377-1-35), because a key with byte 6 = 0x13 is today kept as an unknown object and would be re-encoded on rewrite; BER writing for properties over 65535 bytes (ST377-1-26), which needs the other key. Every other item below is still open.
+Done so far (checked by wrapping the fixtures with untouched upstream and with the fork: only the version string differs outside the random fields): WAV chunk padding (`data` length exact, pad byte skipped after odd chunks; test `wav-header-test`), 20-bit `CalcSampleSize`, the `DCAudioChannel_Rtrs` name. Also done, each with a test and the same byte comparison against upstream: the MCA string parser (last channel must be a channel label, unclosed group rejected; `mca-config-test`), AIFF input (little-endian samples, BlockAlign with channels, pad byte; `aiff-parser-test`), MaxGOP and BPictureCount as Uint16 (`mpeg2-descriptor-test`). Not done: clipping the MPEG-2 index offsets with flag bit 3 (ST381-1-22), because CineCert's readers would then report P and B frames as I (see section 3). Not done, on purpose: short-form BER lengths (ST377-1-25, ST379-1-06) stay rejected as in CineCert's `asdcplib`, which the DCI Compliance Test Plan uses as its reference tool and which ST 382, 381-1 and 422 back for essence (4-byte long form); a more lenient validator could hide a failure CineCert's tools report. Not done: local sets with BER lengths (ST377-1-27) and the index table without the Primer (ST377-1-35), because a key with byte 6 = 0x13 is today kept as an unknown object and would be re-encoded on rewrite; BER writing for properties over 65535 bytes (ST377-1-26), which needs the other key. Every other item below is still open.
 
 Reader only (written files unchanged):
 
@@ -116,7 +116,7 @@ Only on an error path:
 
 1. Write the header partition as Open Incomplete at open time; `Finalize` rewrites it Closed Complete as today, so a finished file is unchanged and only an interrupted write differs (ST377-1-05, ST390-06).
 
-Changes the bytes of files written today, so not in this list: the ST 377-1:2004 version numbers, the two essence container entries (`GCMULTI`), the Interop default label set, the `chFSKSync` symbol, the spoken language on LFE and FSK, the MPEG-2 container label byte 16, MaxGOP and BPictureCount width, Temporal Offset and index flags, the encrypted essence container list, BWF metadata (`bext`, peak envelope, physical descriptor), the IAB empty language item and the missing IAB "should" properties, MCAChannelID on the soundfield subdescriptor, and index slice offsets.
+Changes the bytes of files written today, so not in this list: the ST 377-1:2004 version numbers, the two essence container entries (`GCMULTI`), the Interop default label set, the `chFSKSync` symbol, the spoken language on LFE and FSK, the MPEG-2 container label byte 16, Temporal Offset and index flags, the encrypted essence container list, BWF metadata (`bext`, peak envelope, physical descriptor), the IAB empty language item and the missing IAB "should" properties, MCAChannelID on the soundfield subdescriptor, and index slice offsets.
 
 ## 7. Other notes
 

@@ -4,6 +4,8 @@
 extract.wav
 plaintext.wav
 plaintext_2398.wav
+# written by the wrong-key runs of jp2k-crypt-tst.sh and jp2k-stereo-crypt-tst.sh
+plaintext*.j2c
 extract/*
 plaintext/*
 !extract/.gitkeep

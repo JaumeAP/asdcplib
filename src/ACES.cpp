@@ -118,7 +118,7 @@ void AS_02::ACES::Attribute::Move(const byte_t *buf)
     std::string attribute_type_name;
     attribute_type_name.assign((const char*)ptmp, buf - ptmp); // We don't want the Null termination.
     buf++; // Move to "attribute size".
-    i32_t size = KM_i32_LE(*(i32_t*)(buf));
+    i32_t size = KM_i32_LE(Kumu::cp2i<i32_t>(buf));
     if(size < 0)
     {
        Kumu::DefaultLogSink().Error("Attribute size is negative\n");
@@ -329,7 +329,7 @@ AS_02::Result_t AS_02::ACES::GetNextAttribute(const byte_t **buf, Attribute &att
   (*buf)++;
   while(**buf != 0x00) { (*buf)++; }
   (*buf)++;
-  i32_t size = KM_i32_LE(*(i32_t*)(*buf));
+  i32_t size = KM_i32_LE(Kumu::cp2i<i32_t>(*buf));
   if(size < 0)
   {
     Kumu::DefaultLogSink().Error("Attribute size is negative\n");
@@ -371,7 +371,7 @@ void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, ui8_t &value)
 void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, i16_t &value)
 {
 
-  value = KM_i16_LE(*(i16_t*)(buf));
+  value = KM_i16_LE(Kumu::cp2i<i16_t>(buf));
 }
 
 void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, ui16_t &value)
@@ -383,7 +383,7 @@ void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, ui16_t &value
 void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, i32_t &value)
 {
 
-  value = KM_i32_LE(*(i32_t*)(buf));
+  value = KM_i32_LE(Kumu::cp2i<i32_t>(buf));
 }
 
 void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, ui32_t &value)
@@ -401,22 +401,22 @@ void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, ui64_t &value
 void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, real32_t &value)
 {
 
-  value = KM_i32_LE(*(real32_t*)(buf));
+  value = KM_i32_LE(Kumu::cp2i<real32_t>(buf));
 }
 
 void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, real64_t &value)
 {
 
-  value = KM_i64_LE(*(real64_t*)(buf));
+  value = KM_i64_LE(Kumu::cp2i<real64_t>(buf));
 }
 
 void AS_02::ACES::ACESDataAccessor::AsBox2i(const byte_t *buf, box2i &value)
 {
 
-  value.xMin = KM_i32_LE(*(i32_t*)(buf));
-  value.yMin = KM_i32_LE(*(i32_t*)(buf + 4));
-  value.xMax = KM_i32_LE(*(i32_t*)(buf + 8));
-  value.yMax = KM_i32_LE(*(i32_t*)(buf + 12));
+  value.xMin = KM_i32_LE(Kumu::cp2i<i32_t>(buf));
+  value.yMin = KM_i32_LE(Kumu::cp2i<i32_t>(buf + 4));
+  value.xMax = KM_i32_LE(Kumu::cp2i<i32_t>(buf + 8));
+  value.yMax = KM_i32_LE(Kumu::cp2i<i32_t>(buf + 12));
 }
 
 void AS_02::ACES::ACESDataAccessor::AsChlist(const byte_t *buf, ui32_t size, chlist &value)
@@ -440,13 +440,13 @@ void AS_02::ACES::ACESDataAccessor::AsChlist(const byte_t *buf, ui32_t size, chl
     channel ch;
     ch.name.assign((const char*)ptmp, buf - ptmp); // We don't want the Null termination.
     buf++;
-    ch.pixelType = KM_i32_LE(*(i32_t*)(buf));
+    ch.pixelType = KM_i32_LE(Kumu::cp2i<i32_t>(buf));
     buf += 4;
     ch.pLinear = KM_i32_LE(Kumu::cp2i<ui32_t>(buf));
     buf += 4;
-    ch.xSampling = KM_i32_LE(*(i32_t*)(buf));
+    ch.xSampling = KM_i32_LE(Kumu::cp2i<i32_t>(buf));
     buf += 4;
-    ch.ySampling = KM_i32_LE(*(i32_t*)(buf));
+    ch.ySampling = KM_i32_LE(Kumu::cp2i<i32_t>(buf));
     buf += 4;
     value.push_back(ch);
   }
@@ -455,32 +455,32 @@ void AS_02::ACES::ACESDataAccessor::AsChlist(const byte_t *buf, ui32_t size, chl
 void AS_02::ACES::ACESDataAccessor::AsChromaticities(const byte_t *buf, chromaticities &value)
 {
 
-  value.red.x = KM_i32_LE(*(real32_t*)(buf));
-  value.red.y = KM_i32_LE(*(real32_t*)(buf + 4));
-  value.green.x = KM_i32_LE(*(real32_t*)(buf + 8));
-  value.green.y = KM_i32_LE(*(real32_t*)(buf + 12));
-  value.blue.x = KM_i32_LE(*(real32_t*)(buf + 16));
-  value.blue.y = KM_i32_LE(*(real32_t*)(buf + 20));
-  value.white.x = KM_i32_LE(*(real32_t*)(buf + 24));
-  value.white.y = KM_i32_LE(*(real32_t*)(buf + 28));
+  value.red.x = KM_i32_LE(Kumu::cp2i<real32_t>(buf));
+  value.red.y = KM_i32_LE(Kumu::cp2i<real32_t>(buf + 4));
+  value.green.x = KM_i32_LE(Kumu::cp2i<real32_t>(buf + 8));
+  value.green.y = KM_i32_LE(Kumu::cp2i<real32_t>(buf + 12));
+  value.blue.x = KM_i32_LE(Kumu::cp2i<real32_t>(buf + 16));
+  value.blue.y = KM_i32_LE(Kumu::cp2i<real32_t>(buf + 20));
+  value.white.x = KM_i32_LE(Kumu::cp2i<real32_t>(buf + 24));
+  value.white.y = KM_i32_LE(Kumu::cp2i<real32_t>(buf + 28));
 }
 
 void AS_02::ACES::ACESDataAccessor::AsKeycode(const byte_t *buf, keycode &value)
 {
 
-  value.filmMfcCode = KM_i32_LE(*(i32_t*)(buf));
-  value.filmType = KM_i32_LE(*(i32_t*)(buf + 4));
-  value.prefix = KM_i32_LE(*(i32_t*)(buf + 8));
-  value.count = KM_i32_LE(*(i32_t*)(buf + 12));
-  value.perfOffset = KM_i32_LE(*(i32_t*)(buf + 16));
-  value.perfsPerFrame = KM_i32_LE(*(i32_t*)(buf + 20));
-  value.perfsPerCount = KM_i32_LE(*(i32_t*)(buf + 24));
+  value.filmMfcCode = KM_i32_LE(Kumu::cp2i<i32_t>(buf));
+  value.filmType = KM_i32_LE(Kumu::cp2i<i32_t>(buf + 4));
+  value.prefix = KM_i32_LE(Kumu::cp2i<i32_t>(buf + 8));
+  value.count = KM_i32_LE(Kumu::cp2i<i32_t>(buf + 12));
+  value.perfOffset = KM_i32_LE(Kumu::cp2i<i32_t>(buf + 16));
+  value.perfsPerFrame = KM_i32_LE(Kumu::cp2i<i32_t>(buf + 20));
+  value.perfsPerCount = KM_i32_LE(Kumu::cp2i<i32_t>(buf + 24));
 }
 
 void AS_02::ACES::ACESDataAccessor::AsRational(const byte_t *buf, ASDCP::Rational &value)
 {
 
-  value.Numerator = KM_i32_LE(*(i32_t*)(buf));
+  value.Numerator = KM_i32_LE(Kumu::cp2i<i32_t>(buf));
   value.Denominator = KM_i32_LE(Kumu::cp2i<ui32_t>(buf + 4));
 }
 
@@ -496,7 +496,7 @@ void AS_02::ACES::ACESDataAccessor::AsStringVector(const byte_t *buf, ui32_t siz
   const byte_t *end = buf + size - 1;
   while(buf < end)
   {
-    i32_t str_length = KM_i32_LE(*(i32_t*)(buf));
+    i32_t str_length = KM_i32_LE(Kumu::cp2i<i32_t>(buf));
     std::string str;
     str.assign((const char*)buf, str_length);
     value.push_back(str);
@@ -508,16 +508,16 @@ void AS_02::ACES::ACESDataAccessor::AsStringVector(const byte_t *buf, ui32_t siz
 void AS_02::ACES::ACESDataAccessor::AsV2f(const byte_t *buf, v2f &value)
 {
 
-  value.x = KM_i32_LE(*(real32_t*)(buf));
-  value.y = KM_i32_LE(*(real32_t*)(buf + 4));
+  value.x = KM_i32_LE(Kumu::cp2i<real32_t>(buf));
+  value.y = KM_i32_LE(Kumu::cp2i<real32_t>(buf + 4));
 }
 
 void AS_02::ACES::ACESDataAccessor::AsV3f(const byte_t *buf, v3f &value)
 {
 
-  value.x = KM_i32_LE(*(real32_t*)(buf));
-  value.y = KM_i32_LE(*(real32_t*)(buf + 4));
-  value.z = KM_i32_LE(*(real32_t*)(buf + 8));
+  value.x = KM_i32_LE(Kumu::cp2i<real32_t>(buf));
+  value.y = KM_i32_LE(Kumu::cp2i<real32_t>(buf + 4));
+  value.z = KM_i32_LE(Kumu::cp2i<real32_t>(buf + 8));
 }
 
 void AS_02::ACES::ACESDataAccessor::AsTimecode(const byte_t *buf, timecode &value)

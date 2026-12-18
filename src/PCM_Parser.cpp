@@ -129,8 +129,8 @@ ASDCP::PCM::WAVParser::h__WAVParser::OpenRead(const std::string& filename, const
 	      AIFFHeader.FillADesc(m_ADesc, PictureRate);
 	      m_FrameBufferSize = ASDCP::PCM::CalcFrameBufferSize(m_ADesc);
 	      m_BigEndian = true;
-		      m_SampleBytes = (m_ADesc.QuantizationBits + 7) / 8;
-		      m_DataLength = AIFFHeader.data_len;
+	      m_SampleBytes = (m_ADesc.QuantizationBits + 7) / 8;
+	      m_DataLength = AIFFHeader.data_len;
 	      m_ADesc.ContainerDuration = m_DataLength / m_FrameBufferSize;
 	      m_ADesc.ChannelFormat = PCM::CF_NONE;
 	      Reset();

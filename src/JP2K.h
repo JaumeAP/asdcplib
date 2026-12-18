@@ -226,7 +226,7 @@ namespace JP2K
       // Corresponding Profile
       class CPF {
 
-          const ui16_t* m_Data;
+          const byte_t* m_Data;
 		  ui16_t m_N;
 
           KM_NO_COPY_CONSTRUCT(CPF);
@@ -236,7 +236,7 @@ namespace JP2K
           CPF(const Marker& M) {
               assert(M.m_Type == MRK_CPF);
 
-              m_Data = (ui16_t*) M.m_Data;
+              m_Data = M.m_Data;
 			  m_N = M.m_DataSize >> 1;
           }
 
@@ -244,7 +244,7 @@ namespace JP2K
 
           inline ui16_t N() const { return m_N; }
 
-          inline ui16_t pcpf(ui16_t i) const { return KM_i16_BE(m_Data[2 * (i - 1)]); }
+          inline ui16_t pcpf(ui16_t i) const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_Data + 4 * (i - 1))); }
 
           void Dump(FILE* stream = 0) const;
       };
@@ -252,7 +252,7 @@ namespace JP2K
       // Profile
       class PRF {
 
-          const ui16_t* m_Data;
+          const byte_t* m_Data;
 		  ui16_t m_N;
 
           KM_NO_COPY_CONSTRUCT(PRF);
@@ -262,7 +262,7 @@ namespace JP2K
           PRF(const Marker& M) {
               assert(M.m_Type == MRK_PRF);
 
-			  m_Data = (ui16_t*) M.m_Data;
+			  m_Data = M.m_Data;
 			  m_N = M.m_DataSize >> 1;
 		  }
 
@@ -270,7 +270,7 @@ namespace JP2K
 
           inline ui16_t N() const { return m_N; }
 
-          inline ui16_t pprf(ui16_t i) const { return KM_i16_BE(m_Data[2 * (i - 1)]); }
+          inline ui16_t pprf(ui16_t i) const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_Data + 4 * (i - 1))); }
 
           void Dump(FILE* stream = 0) const;
       };
@@ -278,7 +278,7 @@ namespace JP2K
       // Extended capabilities
       class CAP {
 
-          const ui16_t* m_Data;
+          const byte_t* m_Data;
 
 		  ui32_t m_Pcap;
 
@@ -291,7 +291,7 @@ namespace JP2K
           CAP(const Marker& M) {
               assert(M.m_Type == MRK_CAP);
 
-              m_Data = (ui16_t *) (M.m_Data + 4);
+              m_Data = M.m_Data + 4;
 			  m_Pcap = KM_i32_BE(Kumu::cp2i<ui32_t>(M.m_Data));
 			  m_N = (M.m_DataSize - 4) >> 1;
           }
@@ -302,7 +302,7 @@ namespace JP2K
 
 		  inline i8_t N() const { return m_N; }
 
-          inline ui16_t ccap(ui16_t i) const { return KM_i16_BE(m_Data[2 * (i - 1)]); }
+          inline ui16_t ccap(ui16_t i) const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_Data + 4 * (i - 1))); }
 
           void Dump(FILE* stream = 0) const;
       };
