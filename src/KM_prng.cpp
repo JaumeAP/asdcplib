@@ -247,7 +247,7 @@ Kumu::Gen_FIPS_186_Value(const byte_t* key, ui32_t key_size, byte_t* out_buf, ui
       SHA1_Update(&SHA, xkey, xkey_len);
 
       ui32_t* buf_p = (ui32_t*)sha_buf;
-      for ( ui32_t i = 0; i < 5; ++i )
+      for ( ui32_t i = 0; i < SHA1_DIGEST_LENGTH / sizeof(ui32_t); ++i )
 	*buf_p++ = KM_i32_BE(SHA.state[i]);
       memcpy(out_buf, sha_buf, xmin<ui32_t>(out_buf_len, SHA1_DIGEST_LENGTH));
 

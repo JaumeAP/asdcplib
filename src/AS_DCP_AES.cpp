@@ -53,46 +53,37 @@ print_ssl_error()
 
 //------------------------------------------------------------------------------------------
 
-// AES-128-CBC through EVP, without padding. The IV carried from one call to the next is
-// kept in m_IVec and given to EVP on each call, so a sequence of calls produces the same
-// chain as one call over the whole buffer.
+// AES-128-CBC through EVP, without padding. EVP carries the CBC chain from one update to the
+// next; m_LastBlock keeps the last ciphertext block for AESEncContext::GetIVec.
 class h__EVPCipher
 {
   ASDCP_NO_COPY_CONSTRUCT(h__EVPCipher);
 
 public:
   EVP_CIPHER_CTX* m_Ctx;
-  Kumu::SymmetricKey m_KeyBuf;
-  byte_t m_IVec[CBC_BLOCK_SIZE];
+  byte_t m_LastBlock[CBC_BLOCK_SIZE];
 
-  h__EVPCipher() : m_Ctx(EVP_CIPHER_CTX_new()) { memset(m_IVec, 0, CBC_BLOCK_SIZE); }
+  h__EVPCipher() : m_Ctx(EVP_CIPHER_CTX_new()) { memset(m_LastBlock, 0, CBC_BLOCK_SIZE); }
   ~h__EVPCipher() { EVP_CIPHER_CTX_free(m_Ctx); }
 
   bool InitKey(const byte_t* key, int encrypt)
   {
-    m_KeyBuf.Set(key);
     return m_Ctx != 0
-      && EVP_CipherInit_ex(m_Ctx, EVP_aes_128_cbc(), 0, m_KeyBuf.Value(), 0, encrypt) == 1
+      && EVP_CipherInit_ex(m_Ctx, EVP_aes_128_cbc(), 0, key, m_LastBlock, encrypt) == 1
       && EVP_CIPHER_CTX_set_padding(m_Ctx, 0) == 1;
   }
 
-  // in and out may be the same buffer; size is a multiple of CBC_BLOCK_SIZE
-  bool Run(const byte_t* in, byte_t* out, ui32_t size, bool encrypt)
+  bool SetIVec(const byte_t* i_vec)
   {
-    byte_t next_iv[CBC_BLOCK_SIZE];
-    // the next IV is the last ciphertext block: the input when decrypting, read before
-    // an in-place call overwrites it
-    if ( ! encrypt )
-      memcpy(next_iv, in + size - CBC_BLOCK_SIZE, CBC_BLOCK_SIZE);
+    memcpy(m_LastBlock, i_vec, CBC_BLOCK_SIZE);
+    return EVP_CipherInit_ex(m_Ctx, 0, 0, 0, i_vec, -1) == 1;
+  }
 
+  // in and out may be the same buffer; size is a multiple of CBC_BLOCK_SIZE
+  bool Update(const byte_t* in, byte_t* out, ui32_t size)
+  {
     int out_len = 0;
-    if ( EVP_CipherInit_ex(m_Ctx, 0, 0, 0, m_IVec, -1) != 1
-	 || EVP_CipherUpdate(m_Ctx, out, &out_len, in, size) != 1
-	 || out_len != (int)size )
-      return false;
-
-    memcpy(m_IVec, encrypt ? out + size - CBC_BLOCK_SIZE : next_iv, CBC_BLOCK_SIZE);
-    return true;
+    return EVP_CipherUpdate(m_Ctx, out, &out_len, in, size) == 1 && out_len == (int)size;
   }
 };
 
@@ -135,7 +126,12 @@ ASDCP::AESEncContext::SetIVec(const byte_t* i_vec)
   if ( ! m_Context )
     return  RESULT_INIT;
 
-  memcpy(m_Context->m_IVec, i_vec, CBC_BLOCK_SIZE);
+  if ( ! m_Context->SetIVec(i_vec) )
+    {
+      print_ssl_error();
+      return RESULT_FAIL;
+    }
+
   return RESULT_OK;
 }
 
@@ -150,7 +146,7 @@ ASDCP::AESEncContext::GetIVec(byte_t* i_vec) const
   if ( ! m_Context )
     return  RESULT_INIT;
 
-  memcpy(i_vec, m_Context->m_IVec, CBC_BLOCK_SIZE);
+  memcpy(i_vec, m_Context->m_LastBlock, CBC_BLOCK_SIZE);
   return RESULT_OK;
 }
 
@@ -168,11 +164,13 @@ ASDCP::AESEncContext::EncryptBlock(const byte_t* pt_buf, byte_t* ct_buf, ui32_t 
   if ( m_Context.empty() )
     return  RESULT_INIT;
 
-  if ( ! m_Context->Run(pt_buf, ct_buf, block_size, true) )
+  if ( ! m_Context->Update(pt_buf, ct_buf, block_size) )
     {
       print_ssl_error();
       return RESULT_FAIL;
     }
+
+  memcpy(m_Context->m_LastBlock, ct_buf + block_size - CBC_BLOCK_SIZE, CBC_BLOCK_SIZE);
 
   return RESULT_OK;
 }
@@ -218,7 +216,12 @@ ASDCP::AESDecContext::SetIVec(const byte_t* i_vec)
   if ( ! m_Context )
     return  RESULT_INIT;
 
-  memcpy(m_Context->m_IVec, i_vec, CBC_BLOCK_SIZE);
+  if ( ! m_Context->SetIVec(i_vec) )
+    {
+      print_ssl_error();
+      return RESULT_FAIL;
+    }
+
   return RESULT_OK;
 }
 
@@ -235,7 +238,7 @@ ASDCP::AESDecContext::DecryptBlock(const byte_t* ct_buf, byte_t* pt_buf, ui32_t 
   if ( m_Context.empty() )
     return  RESULT_INIT;
 
-  if ( ! m_Context->Run(ct_buf, pt_buf, block_size, false) )
+  if ( ! m_Context->Update(ct_buf, pt_buf, block_size) )
     {
       print_ssl_error();
       return RESULT_FAIL;

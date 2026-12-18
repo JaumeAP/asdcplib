@@ -35,6 +35,9 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   buffer (as AS_DCP_MXF.cpp does) and in place.
   HMAC: MIC keys and HMAC-SHA1 values computed independently of asdcplib, for both the
   MXF Interop key (SHA-1 of key and nonce) and the SMPTE key (FIPS 186-2 generator).
+  They were computed in Python: the MIC keys follow SMPTE 430-6 (Interop: the first 16
+  bytes of SHA-1(key || nonce); SMPTE: x1 of the FIPS 186-2 generator, whose G function
+  is the SHA-1 compression of one block), and the HMACs with hashlib and hmac.
 */
 
 #include <AS_DCP.h>
@@ -47,11 +50,11 @@ using namespace ASDCP;
 static int s_failures = 0;
 
 static void
-check(bool ok, const char* what)
+check(bool ok, const char* what, const char* prefix = 0)
 {
   if ( ! ok )
     {
-      fprintf(stderr, "FAIL: %s\n", what);
+      fprintf(stderr, "FAIL: %s%s%s\n", prefix ? prefix : "", prefix ? ": " : "", what);
       ++s_failures;
     }
 }
@@ -116,23 +119,17 @@ test_hmac(LabelSet_t set_type, const char* name, const char* mic_hex, const char
   from_hex(hmac_hex, expected_hmac, HMAC_SIZE);
 
   HMACContext ctx;
-  char what[64];
-  snprintf(what, sizeof(what), "%s: init", name);
-  check(ASDCP_SUCCESS(ctx.InitKey(key, set_type)), what);
-  snprintf(what, sizeof(what), "%s: MIC key", name);
-  check(ASDCP_SUCCESS(ctx.GetMICKey(mic)) && memcmp(mic, expected_mic, 16) == 0, what);
+  check(ASDCP_SUCCESS(ctx.InitKey(key, set_type)), "init", name);
+  check(ASDCP_SUCCESS(ctx.GetMICKey(mic)) && memcmp(mic, expected_mic, 16) == 0, "MIC key", name);
 
-  snprintf(what, sizeof(what), "%s: HMAC value", name);
   check(ASDCP_SUCCESS(ctx.Update((const byte_t*)msg, 10))
 	&& ASDCP_SUCCESS(ctx.Update((const byte_t*)msg + 10, msg_len - 10))
 	&& ASDCP_SUCCESS(ctx.Finalize())
 	&& ASDCP_SUCCESS(ctx.GetHMACValue(value))
-	&& memcmp(value, expected_hmac, HMAC_SIZE) == 0, what);
-  snprintf(what, sizeof(what), "%s: TestHMACValue accepts the value", name);
-  check(ASDCP_SUCCESS(ctx.TestHMACValue(expected_hmac)), what);
+	&& memcmp(value, expected_hmac, HMAC_SIZE) == 0, "HMAC value", name);
+  check(ASDCP_SUCCESS(ctx.TestHMACValue(expected_hmac)), "TestHMACValue accepts the value", name);
   expected_hmac[0] ^= 1;
-  snprintf(what, sizeof(what), "%s: TestHMACValue rejects a changed value", name);
-  check(ASDCP_FAILURE(ctx.TestHMACValue(expected_hmac)), what);
+  check(ASDCP_FAILURE(ctx.TestHMACValue(expected_hmac)), "TestHMACValue rejects a changed value", name);
 }
 
 int
