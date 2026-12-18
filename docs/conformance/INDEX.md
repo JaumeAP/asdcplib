@@ -20,20 +20,20 @@ Basis column: **must** = named in the list at the top of `src/AS_DCP.h` (lines 3
 
 These are named in `src/AS_DCP.h` and so are `must`, but have no file here. Text available in `JaumeAP/normativas` is the edition shown; "no" means no PDF at all.
 
-| Standard (declared edition) | Text in normativas                |
-| --------------------------- | --------------------------------- |
-| ST 429-2:2011               | other editions (2019, 2020, 2023) |
-| ST 429-3:2006               | other edition (2023)              |
-| ST 429-4:2006               | other editions (2020, 2023)       |
-| ST 429-5:2009               | other edition (2023)              |
-| ST 429-6:2006               | yes (2006)                        |
-| ST 429-10:2008              | other edition (2023)              |
-| ST 429-14:2008              | no                                |
-| ST 330:2004                 | other edition (2022)              |
-| ST 336:2001                 | other edition (2017)              |
-| ST 377:2004                 | no                                |
-| ST 422:2006                 | other edition (2022)              |
-| RFC 2104                    | yes                               |
-| FIPS 197                    | no                                |
+| Standard (declared edition) | Text in normativas                   |
+| --------------------------- | ------------------------------------ |
+| ST 429-2:2011               | other editions (2019, 2020, 2023)    |
+| ST 429-3:2006               | other editions (2007, 2023)          |
+| ST 429-4:2006               | other editions (2020, 2023)          |
+| ST 429-5:2009               | other edition (2023)                 |
+| ST 429-6:2006               | yes (2006)                           |
+| ST 429-10:2008              | yes (2008), also 2023                |
+| ST 429-14:2008              | other edition (2014; no 2008 exists) |
+| ST 330:2004                 | other edition (2022)                 |
+| ST 336:2001                 | other edition (2017)                 |
+| ST 377:2004                 | no                                   |
+| ST 422:2006                 | other edition (2022)                 |
+| RFC 2104                    | yes                                  |
+| FIPS 197                    | yes (update 1)                       |
 
 The MXF Interop track file, encryption and operational constraints documents are also declared and are not published.
