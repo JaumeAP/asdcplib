@@ -1,0 +1,2488 @@
+{
+  "standards": [
+    {
+      "edition": "2019",
+      "file": "ST377-1.md",
+      "publisher": "SMPTE",
+      "rows": [
+        {
+          "code": "src/h__Writer.cpp:311, src/AS_02_internal.h:189, src/h__Reader.cpp:109",
+          "id": "ST377-1-01",
+          "quote": "The Header Partition shall be the first Partition of the file.",
+          "reason": "Writers always emit header at offset 0, then body, then footer. Reader only checks that the first RIP entry is offset 0 (h\\_\\_Reader.cpp:109-113); it does not validate partition order. No test of the layout.",
+          "requirement": "File layout: Header Partition first, then Body Partitions, then Footer (6.2, 6.2.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:252, src/h__Writer.cpp:262, src/AS_02_internal.h:199",
+          "id": "ST377-1-02",
+          "quote": "Each Header or Body Partition shall have data from only one Essence Container.",
+          "reason": "Writers use one essence container with BodySID 1. Reader never checks it.",
+          "requirement": "Each Header or Body Partition carries data of one Essence Container; BodySID non-zero and unique (6.2.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1078, src/AS_02_internal.h:231, src/AS_02_internal.h:250",
+          "id": "ST377-1-03",
+          "quote": "The Footer Partition shall not have Essence Container data.",
+          "reason": "Footer packs are written with BodySID 0 (OPAtomIndexFooter constructor; AS-02 footer_part default). Write side only.",
+          "requirement": "Footer Partition holds no Essence Container data, BodySID 0 (6.2.1, 7.4.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:154, src/MDD.cpp:166, src/MDD.cpp:172, src/MXF.cpp:383",
+          "id": "ST377-1-04",
+          "quote": "Partition Packs shall be KLV coded, Defined-Length Packs as defined in SMPTE ST 336.",
+          "reason": "Keys checked byte by byte: header 06.0e.2b.34.02.05.01.01.0d.01.02.01.01.02.04.00, body ...03.04.00, footer ...04.04.00 (byte 14 kind, byte 15 status) match Tables 6 to 8. Length is BER with 4 bytes. No test compares file bytes.",
+          "requirement": "Partition Pack keys: bytes 1-16 per Tables 4, 6, 7, 8 (7.1 to 7.4)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:997, src/h__Writer.cpp:311, src/h__Writer.cpp:370",
+          "id": "ST377-1-05",
+          "quote": "A Closed Partition shall be one that has a Partition Pack where all values have been finalized and are correct",
+          "reason": "Header is always keyed Closed and Complete, including the first write at open time when FooterPartition is 0 and durations are not final. A file interrupted before Finalize therefore claims a state it does not have. Final files are correct. Open and Incomplete keys exist (MDD.cpp:145) but no writer uses them.",
+          "requirement": "Partition status byte reflects Open/Closed and Complete/Incomplete (6.2.3, 7.2.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:329, src/MXF.cpp:361, src/MXF.cpp:393",
+          "id": "ST377-1-06",
+          "quote": "As defined by SMPTE ST 336, the values in all Partition Packs must appear in the order presented in Table 5.",
+          "reason": "Field order and widths match Table 5. The round-trip test reads back what the writer wrote, which is circular; no independent byte check.",
+          "requirement": "Partition Pack item order and sizes (Table 5)",
+          "status": "partly met",
+          "test": "src/as-02-iab-readframe-test.cpp::ReadFrame"
+        },
+        {
+          "code": "src/MXF.cpp:284, src/AS_DCP_internal.h:138, src/AS_DCP_internal.h:671, src/h__Writer.cpp:290",
+          "id": "ST377-1-07",
+          "quote": "The value shall be set to 0003h.",
+          "reason": "AS-DCP writers use InitHeader(MXFVersion_2004): MinorVersion 2 (MXF_2004_MinorVersion) in header, body and footer, against 0003h required by the 2019 text. AS-02 uses 3 (AS_DCP_internal.h:678, h\\_\\_02_Writer.cpp:50). Major Version is 1 everywhere. This is deliberate 2004 conformance (6.5 allows keeping 2004 numbers only when rewriting foreign files, not for new files).",
+          "requirement": "Major Version 0001h, Minor Version 0003h (7.1, Table 5)",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:250, src/AS_02_internal.h:200, src/AS_02_internal.h:247, src/AS_DCP_internal.h:884",
+          "id": "ST377-1-08",
+          "quote": "shall be the same in every Partition Pack of a file",
+          "reason": "Consistent by construction: AS-DCP body and footer take the constructor default 2, matching the header; AS-02 copies the header values to body, index, footer and generic-stream partitions. No check on read.",
+          "requirement": "Major and Minor Version identical in every Partition Pack of a file (7.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:285, src/h__Writer.cpp:251, src/h__Writer.cpp:359, src/AS_02_internal.h:204, src/AS_02_internal.h:217, src/AS_02_internal.h:252",
+          "id": "ST377-1-09",
+          "quote": "shall specify the byte offset of the start of This Partition relative to the start of the Header Partition.",
+          "reason": "Set from the writer position for every partition. The AS-02 mid-file body partition (h\\_\\_02_Writer.cpp:224) also sets it. Not compared with the RIP by any test.",
+          "requirement": "ThisPartition is the byte offset of the partition, 0 in the Header Partition (7.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:344, src/AS_02_internal.h:240, src/AS_02_internal.h:274",
+          "id": "ST377-1-10",
+          "quote": "The value of the PreviousPartition Property shall be correctly completed.",
+          "reason": "AS-DCP: body is 0 (correct, previous is the header at 0), footer taken from the last RIP entry. AS-02: mid-file partitions are written with 0 and patched in a pass after the footer is written (AS_02_internal.h:285). Correct when Finalize completes.",
+          "requirement": "PreviousPartition correctly completed (7.1, 7.2.2, 7.3.2, 7.4.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:348, src/h__Writer.cpp:358, src/AS_02_internal.h:244, src/AS_02_internal.h:251, src/h__Reader.cpp:146",
+          "id": "ST377-1-11",
+          "quote": "The Item FooterPartition shall be equal to the value of ThisPartition.",
+          "reason": "Writers set it correctly at Finalize. Reader seeks to the header FooterPartition without a fallback (h\\_\\_Reader.cpp:146), although 7.2.2 says decoders cannot rely on it being non-zero; a zero value makes the footer read fail.",
+          "requirement": "FooterPartition equals ThisPartition in the Footer; non-zero in a closed partition when a footer exists (7.2.2, 7.4.2, 6.2.7)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:977, src/MXF.cpp:1002, src/MXF.cpp:791",
+          "id": "ST377-1-12",
+          "quote": "The value of the HeaderByteCount Property shall be correct and shall not be zero.",
+          "reason": "Value is HeaderSize minus the partition pack, covering Primer, sets and the trailing fill, so it ends at the next KLV. Reader caps the read at 4 MiB (MXF.cpp:805), so a larger valid header would be truncated.",
+          "requirement": "HeaderByteCount correct and non-zero in the Header Partition (7.1, 7.2.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1224, src/h__02_Writer.cpp:91, src/h__02_Writer.cpp:279",
+          "id": "ST377-1-13",
+          "quote": "The value shall be zero if there is no Index Table segment in this Partition.",
+          "reason": "Footer (AS-DCP) and index partitions (AS-02) set the byte count of the serialised segments, no trailing fill. Header and body partitions keep 0.",
+          "requirement": "IndexByteCount zero without index segments, otherwise correct (7.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:262, src/h__Writer.cpp:269, src/MXF.cpp:1078, src/AS_02_internal.h:195",
+          "id": "ST377-1-14",
+          "quote": "The value shall be zero if there is no Essence Container data in this Partition.",
+          "reason": "SMPTE labelled AS-DCP: header 0/0, body BodySID 1, footer IndexSID 129. Interop labelled files put BodySID 1 in the header (h\\_\\_Writer.cpp:262). AS-02 index partitions are BodySID 0, IndexSID 129. IndexSID differs from BodySID, so the 2004-style shared value is never written.",
+          "requirement": "IndexSID and BodySID zero when absent; non-zero when present (7.1 to 7.4, 6.2.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__02_Writer.cpp:226, src/AS_02_internal.h:198, src/h__Writer.cpp:251",
+          "id": "ST377-1-15",
+          "quote": "This value shall include any KLV Fill items that are part of the Essence Container.",
+          "reason": "AS-DCP body partition keeps 0 (single segment). AS-02 later body partitions get m_StreamOffset. First AS-02 body partition is 0. Footer is 0.",
+          "requirement": "BodyOffset is the essence container byte offset of this segment (7.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:666, src/h__Writer.cpp:254, src/h__Writer.cpp:352",
+          "id": "ST377-1-16",
+          "quote": "Universal Label of the Operational Pattern to which this file complies (copy of Preface Set value)",
+          "reason": "Final files are consistent. During writing the header and Preface say OP1a while the AS-DCP body partition already says OP-Atom; the header is rewritten as OP-Atom at Finalize.",
+          "requirement": "Operational Pattern UL in the Partition Pack copies the Preface value (7.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:826, src/AS_DCP_internal.h:838, src/h__Writer.cpp:357",
+          "id": "ST377-1-17",
+          "quote": "This Batch shall contain all values that appear in the Essence Container Property of all File Descriptors",
+          "reason": "For encrypted essence the descriptor EssenceContainer is the plaintext WrappingUL (AS_DCP_internal.h:826) but the batch gets only the encrypted-container label and GC Multi (lines 834-845); the wrapping label is added only in the else branch (line 848). Plaintext files are fine. ST 429-6 may require this layout; that standard was not audited here.",
+          "requirement": "Partition Pack EssenceContainers lists every File Descriptor EssenceContainer label (7.1)",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:172, src/MXF.cpp:1225, src/AS_02_internal.h:256",
+          "id": "ST377-1-18",
+          "quote": "Open Footer Partitions are not permitted.",
+          "reason": "Footer is keyed 06.0e.2b.34.02.05.01.01.0d.01.02.01.01.04.04.00 (Closed and Complete) in both writers, and is always written.",
+          "requirement": "Footer Partition present, Closed, never Open (6.2.7, 7.4.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__02_Writer.cpp:212",
+          "id": "ST377-1-19",
+          "quote": "Essence Container segments in Body Partitions shall start and end boundaries of Edit Units of stored Essence of the Essence Containers.",
+          "reason": "AS-02 starts a new body partition only after a whole frame is written. AS-DCP has a single segment.",
+          "requirement": "Essence Container segments in Body Partitions start and end on Edit Unit boundaries (6.2.6)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:258, src/MXF.cpp:1035, src/AS_02_internal.h:197",
+          "id": "ST377-1-20",
+          "quote": "All data within an MXF file (except for the optional Run-In) shall be KLV coded with no gaps.",
+          "reason": "Writers emit partition pack, header with fill to HeaderSize, essence, footer, RIP back to back. Reader does not check for gaps.",
+          "requirement": "MXF file is one contiguous run of KLV packets (6.3.1, 6.4)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:861, src/MXF.cpp:1683",
+          "id": "ST377-1-21",
+          "quote": "the decoder shall use the KLV length field to skip over the Value of the data packet and continue processing",
+          "reason": "Unknown keys become a generic InterchangeObject and the loop advances by PacketLength. They are kept in the list but cannot be written back (MXF.cpp:1549 returns RESULT_STATE without a UL), so dark metadata is not preserved, which the standard only recommends.",
+          "requirement": "Decoders skip unknown KLV packets using the length (6.3.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:103, src/MXF.cpp:1028",
+          "id": "ST377-1-22",
+          "quote": "By default, the Value field of any KLV Fill item should be composed of bytes with a value of zero.",
+          "reason": "Key written is 06.0e.2b.34.01.01.01.02.03.01.02.10.01.00.00.00 (matches 6.3.3), value zeroed. Fill uses a 4-byte BER length so the minimum is 20 bytes; if the gap is smaller the header write fails with RESULT_FAIL (MXF.cpp:1028-1032) instead of rounding up as 6.3.3 describes. Fill is used only after the header.",
+          "requirement": "KLV Fill key and content (6.3.3)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:872, src/MXF.cpp:1583, src/MXF.cpp:1604",
+          "id": "ST377-1-23",
+          "quote": "MXF decoders shall ignore the version number byte (i.e. byte 8) when determining if a KLV key is the Fill item key.",
+          "reason": "Object creation compares keys ignoring byte 8 (MXF.cpp:1604) but the Fill test uses memcmp over all 16 bytes (MXF.cpp:1588). A Fill with the old version-1 key is therefore not dropped; it is kept as an unknown packet. Parsing still succeeds.",
+          "requirement": "Decoders ignore key byte 8 when detecting Fill (6.3.3)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/KM_util.cpp:702, src/KLV.cpp:152",
+          "id": "ST377-1-24",
+          "quote": "MXF encoders shall not use long-form coding that exceeds a 9-byte BER encoded length.",
+          "reason": "write_BER rejects more than 9 bytes (KM_util.cpp:717-721) and always writes long form with 4, 8 or 9 bytes, never 80h. No test.",
+          "requirement": "Encoders: BER lengths at most 9 bytes, 80h not used (6.3.4)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/KM_util.cpp:658, src/KM_util.h:151, src/KLV.cpp:101, src/h__Reader.cpp:198",
+          "id": "ST377-1-25",
+          "quote": "They shall respond to short or long-form BER encoding.",
+          "reason": "read_BER returns false when bit 7 is clear (KM_util.cpp:658) and BER_length returns 0 for any non-0x8n byte (KM_util.h:151), so every short-form length (below 128) is rejected as a KLV error (KLV.cpp:101-105). The essence reader additionally rejects BER shorter than 4 bytes (h\\_\\_Reader.cpp:212-217, an AS-DCP/AS-02 constraint). The indefinite 0x80 token is accepted as a length of 0 (KM_util.h:151) instead of being refused.",
+          "requirement": "Decoders accept short-form and long-form BER lengths (6.3.4)",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXFTypes.cpp:631, src/MDD.cpp:269, src/MDD.cpp:217",
+          "id": "ST377-1-26",
+          "quote": "MXF encoders shall use BER local length encoding for all MXF Local Sets",
+          "reason": "TLVWriter only writes 2-byte lengths and fails with RESULT_KLV_CODING when a property exceeds 0xffff (MXFTypes.cpp:635); it never switches to BER length or to key byte 6 = 0x13. Index segments are held under the limit by capping entries at 5000 (MXF.cpp:41, 5000 x 11 bytes), so normal files are unaffected.",
+          "requirement": "Local Sets use 2-byte tags with 2-byte lengths, or BER lengths when a property exceeds 65535 bytes: encoder (6.3.5, 9.3, 11.2.2)",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXFTypes.cpp:455, src/MXF.cpp:1598",
+          "id": "ST377-1-27",
+          "quote": "Local Sets coded with 2-byte Tags and BER Lengths",
+          "reason": "TLVReader reads every item length as UInt16 (MXFTypes.cpp:467). A set with key byte 6 = 0x13 is not matched by the factory (only byte 8 is skipped, MXF.cpp:1604) and is treated as unknown.",
+          "requirement": "Local Set decoder handles 2-byte tags with BER lengths (6.3.5)",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:329, src/MXFTypes.cpp:313, src/Index.cpp:225",
+          "id": "ST377-1-28",
+          "quote": "All multi-byte values in any KLV packet shall be coded as big-endian (most significant byte first)",
+          "reason": "All integers use the BE reader and writer helpers. UTF-16 strings are converted one 16-bit unit at a time with wcrtomb, so surrogate pairs (characters above U+FFFF) are not combined.",
+          "requirement": "Multi-byte values are big-endian; UTF-16 strings too (6.4.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:285, src/MXF.cpp:331, src/MXF.cpp:363",
+          "id": "ST377-1-29",
+          "quote": "All MXF decoders shall correctly parse a file whether the KAG parameter and the grid alignment are correct or not.",
+          "reason": "KAGSize is read and written but never used for parsing; writers write 1 (no grid). No test.",
+          "requirement": "Decoders parse files regardless of KAG (6.4.1); KAG within 1 to 1048576 or 0",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/KLV.cpp:223, src/h__Writer.cpp:311",
+          "id": "ST377-1-30",
+          "quote": "MXF decoders shall ignore the Run-In sequence and parse the data until either the first 11 bytes of the Partition Pack label have been located",
+          "reason": "Run-In is allowed only in specialized operational patterns that define it. asdcplib reads and writes OP1a, OP-Atom and AS-02 files with zero Run-In, and rejects a non-KLV first byte (KLV.cpp:223).",
+          "requirement": "Run-In handling (6.6)",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:997, src/MXF.cpp:858",
+          "id": "ST377-1-31",
+          "quote": "The Header Metadata shall start with the Primer Pack.",
+          "reason": "Writer emits partition pack, Primer, sets, fill in that order. Reader accepts any order and carries a TODO about a second Primer (MXF.cpp:881).",
+          "requirement": "Header Metadata starts with the Primer Pack, only a Fill may precede it (9.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:173, src/MXF.h:209, src/MXF.cpp:497",
+          "id": "ST377-1-32",
+          "quote": "The LocalTagEntry Batch is a Batch of Local Tag to UL or UUID mappings with the format below.",
+          "reason": "Key 06.0e.2b.34.02.05.01.01.0d.01.02.01.01.05.01.00 matches Table 13. Entries are 2-byte tag plus 16-byte UL (18 bytes). Reader round-trips it (MXF.cpp:467-487). No test compares bytes.",
+          "requirement": "Primer Pack key and LocalTagEntry batch layout (9.2, Tables 13 to 15)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:534, src/MXF.cpp:450, src/MXF.h:173, src/MXF.h:179",
+          "id": "ST377-1-33",
+          "quote": "There shall be only one entry for each Local Tag in the LocalTagEntry Batch.",
+          "reason": "Tags are inserted when a property is first written, and the Primer is serialised after the sets (MXF.cpp:982-1002), so all used tags are present. Dynamic tags count down from 0xFFFF in a ui8 counter (MXF.cpp:544-545); after 256 dynamic tags it wraps and the std::set keyed on the tag silently drops duplicates. A normal file stays well below that.",
+          "requirement": "Primer holds every local tag used and only one entry per tag (9.2, 9.2.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:540, src/MDD.cpp:223",
+          "id": "ST377-1-34",
+          "quote": "All new MXF Set Properties shall use dynamically allocated Local Tag values.",
+          "reason": "Properties without a static tag in the dictionary get FFxx tags; properties with a dictionary tag keep it (for example Index segment 3F.09). Static tags in MDD.cpp were not each compared with Annex H.",
+          "requirement": "New properties use dynamic tags 8000h to FFFFh; 0000h unused (9.2.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Reader.cpp:151, src/MXFTypes.cpp:484, src/h__Writer.cpp:273, src/h__02_Writer.cpp:69",
+          "id": "ST377-1-35",
+          "quote": "Index Table parsers shall not use the Primer Pack to decode Local Tags within the Index Tables.",
+          "reason": "The reader gives the footer the header Primer (h\\_\\_Reader.cpp:151) and TLVReader::FindTL asks it first (MXFTypes.cpp:492), falling back to the static tag. The writer also routes index tags through the header Primer. Benign in practice because index tags are static and equal in both, but it contradicts the rule.",
+          "requirement": "Index Table parsers must not use the Primer (9.2)",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:649, src/MXF.cpp:890",
+          "id": "ST377-1-36",
+          "quote": "The first Header Metadata Set after the Primer Pack shall be the Preface Set.",
+          "reason": "Preface is the first object added, so it is the first set written. Reader takes the first Preface found and does not enforce position.",
+          "requirement": "Preface is the first Header Metadata Set after the Primer (9.5.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:714, src/AS_DCP_internal.h:772, src/MXF.cpp:685",
+          "id": "ST377-1-37",
+          "quote": "The Preface shall directly or indirectly strongly reference all other Header Metadata sets in that Partition.",
+          "reason": "Writer builds the tree Preface to ContentStorage to packages, tracks, sequences, clips, descriptor. Required Preface properties are all written (DMSchemes even when empty). No validation of orphans on read or write.",
+          "requirement": "Preface root references all other sets (9.5.1, 9.3.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:617, src/AS_DCP_internal.h:672, src/AS_DCP_internal.h:679",
+          "id": "ST377-1-38",
+          "quote": "The value shall be 259 (i.e. v1.3)",
+          "reason": "AS-DCP writers set (1 \\<< 8) | 2 = 258 (MXFVersion_2004), the 2004 value. AS-02 sets 259. ObjectModelVersion is 1 in both, as required.",
+          "requirement": "Preface Version is 259 (A.2)",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:826, src/AS_DCP_internal.h:838",
+          "id": "ST377-1-39",
+          "quote": "This Batch shall contain all values that appear in the Essence Container Property of all File Descriptors",
+          "reason": "Same defect as ST377-1-17: with encryption the plaintext wrapping label held by the descriptor is missing from Preface.EssenceContainers (copied from the header partition batch at line 851).",
+          "requirement": "Preface EssenceContainers lists every File Descriptor label (A.2)",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:827",
+          "id": "ST377-1-40",
+          "quote": "The default Package shall be the Package that, in the absence of external control information is played by an MXF decoder.",
+          "reason": "PrimaryPackage is set to the File Package instance, not to the Material Package (the Table A.2 default). Not forbidden, but the default-play semantics point at the source package.",
+          "requirement": "Primary Package is the default Package played (8.5, A.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:684, src/Metadata.cpp:195",
+          "id": "ST377-1-41",
+          "quote": "When an MXF file is initially created, a single Identification Set shall be added giving details of the application or device that created the file.",
+          "reason": "One Identification with ThisGenerationUID, CompanyName, ProductName, VersionString, ProductUID, ModificationDate (set to creation time), Platform and ToolkitVersion. ProductVersion is written with unset values. GenerationUID is never encoded in it. Preface LastModifiedDate is also creation time and is not refreshed at Finalize.",
+          "requirement": "One Identification Set at creation, with all required properties; no Generation UID inside it (7.5.2, A.3)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1500, src/MXF.cpp:1510",
+          "id": "ST377-1-42",
+          "quote": "The Generation UID Property of a Header Metadata Set may only be omitted if the values of all Properties of the Set",
+          "reason": "New files never set GenerationUID, which is permitted for sets unchanged since creation. There is no code path that modifies an existing file's metadata and adds a new Identification, so the modification rules are not implemented.",
+          "requirement": "Generation UID may be omitted only on unmodified sets; new Identification when modified (7.5.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:303, src/MXF.cpp:1476",
+          "id": "ST377-1-43",
+          "quote": "Applications that manipulate MXF files shall preserve the values of all Instance UID Properties.",
+          "reason": "UIDs are read and copied by Copy(); random ones are generated only when missing. No tool rewrites headers of foreign files (all WriteToFile callers create new files), so preservation is mostly not exercised.",
+          "requirement": "Instance UIDs are preserved by applications (9.3.2, 9.3.3)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:717, src/AS_DCP_internal.h:775, src/Index.cpp:42",
+          "id": "ST377-1-44",
+          "quote": "The UMID of the File Package is used to link it to one of the EssenceContainerData sets which in turn defines the BodySID and IndexSID",
+          "reason": "ECD has LinkedPackageUID, BodySID 1 and IndexSID 129, matching the partition packs and index segments. The ECD optional index booleans are not written.",
+          "requirement": "Content Storage lists all Packages and EssenceContainerData; EssenceContainerData links BodySID and IndexSID (9.5.8, A.4, A.5)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:731, src/AS_DCP_internal.h:858",
+          "id": "ST377-1-45",
+          "quote": "There shall be zero Descriptor Sets in the Material Package.",
+          "reason": "Descriptor is attached only to the File Package. Timecode track has one TimecodeComponent; Origin is the constructor default (not set). Material source clip references the File Package and its essence track ID (lines 758-763).",
+          "requirement": "Material Package: no Descriptor, no EssenceContainerData, one timecode component, Origin 0 (9.5.3)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:772, src/h__Writer.cpp:336, src/AS_02_internal.h:230",
+          "id": "ST377-1-46",
+          "quote": "All Essence Tracks of a Top-Level File Package shall have the same value of Edit Rate.",
+          "reason": "One SourcePackage with one descriptor and one essence track (plus optional timecode) at the same edit rate; track number from essence key bytes 13-16 (line 803); sequence, clip and ContainerDuration set to frames written at Finalize. Single-track files only.",
+          "requirement": "Top-Level File Package: one descriptor, same Edit Rate and Origin on essence tracks, durations equal (9.5.5)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:217, src/Index.cpp:45",
+          "id": "ST377-1-47",
+          "quote": "The Index Table Segment Key shall have the value defined in Table 25.",
+          "reason": "Key 06.0e.2b.34.02.53.01.01.0d.01.02.01.01.10.01.00 compared byte by byte with Table 25 (byte 6 = 0x53 two-byte lengths). The round trip writes and re-reads index segments of an AS-02 file. AS-DCP index path is covered only by the unrun media scripts.",
+          "requirement": "Index Table Segment key (Table 25)",
+          "status": "met",
+          "test": "src/as-02-iab-readframe-test.cpp::ReadFrame"
+        },
+        {
+          "code": "src/Index.cpp:143, src/Index.cpp:39",
+          "id": "ST377-1-48",
+          "quote": "Every Index Table Segment shall specify the identifier of the Index Table (IndexSID) of which it is part",
+          "reason": "Writes EditRate, StartPosition, Duration, EditUnitByteCount, IndexSID 129, BodySID 1, SliceCount, PosTableCount, DeltaEntryArray, IndexEntryArray. Optional ExtStartOffset, VBEByteCount and the three Boolean properties are not written.",
+          "requirement": "Index segment carries IndexSID and BodySID; all properties of Table 26 written (11.2.1, 11.2.3)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__02_Writer.cpp:200, src/MXF.cpp:1434, src/MXF.cpp:1354",
+          "id": "ST377-1-49",
+          "quote": "Offset in bytes from the start of the Essence Container of first Essence Element in this Edit Unit of stored Essence",
+          "reason": "AS-02 writer records the stream offset of each frame; the test writes frames of different sizes, reads them back through the index and compares the bytes. AS-DCP path not run.",
+          "requirement": "Index Entry StreamOffset is the byte offset from the start of the Essence Container (Table 28)",
+          "status": "met",
+          "test": "src/as-02-iab-readframe-test.cpp::ReadFrame"
+        },
+        {
+          "code": "src/Index.cpp:112, src/MXF.h:354",
+          "id": "ST377-1-50",
+          "quote": "the second 4 bytes shall be the length of each entry, which in turn shall depend on the",
+          "reason": "Only entries without SliceOffset or PosTable (11 bytes, NSL = 0, NPE = 0) are written. Reader skips extra bytes when the stored entry is larger (Index.cpp:121-123) but loses slice and PosTable data, and misreads an entry shorter than 11 bytes. Flags default 0x80, TemporalOffset and KeyFrameOffset 0 unless the essence writer sets them.",
+          "requirement": "Index entry layout with slices and PosTable (Tables 27, 28, 11.1.4)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1191, src/MXF.cpp:1454, src/h__02_Writer.cpp:67, src/h__02_Writer.cpp:165",
+          "id": "ST377-1-51",
+          "quote": "Where Edit Unit Byte Count is zero, Duration shall be the correct, non-zero value for the index table segment.",
+          "reason": "Duration is set to the entry count when a segment fills and when the table is flushed.",
+          "requirement": "Duration non-zero when EditUnitByteCount is zero (Table 26 condition 2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1408, src/MXF.cpp:1203, src/h__02_Writer.cpp:259",
+          "id": "ST377-1-52",
+          "quote": "the value of the Edit Unit Byte Count Property shall be equal to the size of an Edit Unit of stored Essence",
+          "reason": "CBR writers emit one segment with the byte count, an empty entry array and Duration equal to the frame count (allowed). Reader computes frame x EditUnitByteCount (MXF.cpp:1374). Case 2 of 11.1.9 (first edit unit different) is not implemented.",
+          "requirement": "Constant edit-unit size: EditUnitByteCount equals the edit unit size, array may be omitted (11.1.9)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1452, src/h__02_Writer.cpp:164, src/MXF.cpp:41",
+          "id": "ST377-1-53",
+          "quote": "the Start Position of consecutive Index Table Segments shall increase such that adjacent Index Table Segments do not overlap.",
+          "reason": "A new segment starts at previous start plus duration after 5000 entries (5000 x 11 bytes plus overhead is below 65535). AS-02 continues the start position across index partitions (h\\_\\_02_Writer.cpp:68).",
+          "requirement": "Consecutive index segments do not overlap and stay below 65535 bytes (11.2, 11.2.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1355, src/h__02_Reader.cpp:86",
+          "id": "ST377-1-54",
+          "quote": "MXF decoders shall be able to decode MXF files, in which the same non-zero Stream ID value is used as IndexSID and BodySID.",
+          "reason": "Index lookup never compares SIDs, so equal values do not matter. The AS-02 reader selects partitions by RIP BodySID and by IndexByteCount, not by IndexSID. Untested with such a file.",
+          "requirement": "All segments in one Partition share an IndexSID; same value allowed for IndexSID and BodySID (6.2.1, Table 26 condition 3)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:295, src/h__Writer.cpp:255, src/AS_02_internal.h:183, src/AS_02_internal.h:206, src/AS_02_internal.h:219, src/h__02_Reader.cpp:131",
+          "id": "ST377-1-55",
+          "quote": "relates the Byte Offset of the first byte of the Key of the Partition Pack of a Partition to the BodySID in that Partition.",
+          "reason": "The AS-02 reader seeks to every RIP offset and must parse a partition pack there (h\\_\\_02_Reader.cpp:131-138), so wrong offsets would fail the round trip. BodySID per entry is only logged on mismatch (h\\_\\_02_Reader.cpp:113).",
+          "requirement": "RIP pairs give the byte offset of each Partition Pack key and its BodySID (12, Table 30)",
+          "status": "met",
+          "test": "src/as-02-iab-readframe-test.cpp::ReadFrame"
+        },
+        {
+          "code": "src/h__Writer.cpp:347, src/AS_02_internal.h:243, src/AS_DCP_internal.h:866",
+          "id": "ST377-1-56",
+          "quote": "The pairs shall be stored in ascending Byte Offset order and every Partition shall be indexed if the Random Index Pack exists.",
+          "reason": "Entries are appended as partitions are written (header, body, index, generic stream, footer), so order is ascending. Completeness is by construction; no check.",
+          "requirement": "RIP lists every Partition in ascending offset order (12.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:255, src/MXF.cpp:144, src/MXF.cpp:47, src/h__Writer.cpp:361",
+          "id": "ST377-1-57",
+          "quote": "If it exists, it shall follow the Footer Partition and shall be the last KLV item in the file.",
+          "reason": "Key 06.0e.2b.34.02.05.01.01.0d.01.02.01.01.11.01.00 matches Table 29. Final UInt32 is pairs x 12 + 4 + 20 (key plus 4-byte BER), the overall pack length. Reader locates the RIP from the last four bytes; the round trip needs this to find the index partitions.",
+          "requirement": "RIP key, last item, and trailing length locate it from the end of file (12, 12.1, Table 30)",
+          "status": "met",
+          "test": "src/as-02-iab-readframe-test.cpp::ReadFrame"
+        },
+        {
+          "code": "src/MDD.cpp:44, src/AS_DCP_internal.h:666, src/h__Writer.cpp:352",
+          "id": "ST377-1-58",
+          "quote": "Applications creating files conforming to Generalized Operational Patterns shall signal the simplest Operational Pattern to which a file conforms",
+          "reason": "OP1a UL 06.0e.2b.34.04.01.01.01.0d.01.02.01.01.01.01.00: byte 13 = 01 single item, byte 14 = 01 single package, byte 15 = 01 (internal, stream, uni-track). AS-02 files use OP1a. AS-DCP files end as OP-Atom (...0d.01.02.01.10.00.00.00), byte 13 = 0x10, a specialized pattern. OP-Atom rules (ST 390) are out of scope.",
+          "requirement": "Operational Pattern UL: simplest pattern signalled; specialized patterns use byte 13 in 10h to 7Fh (8.3, 8.4.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:270, src/MXF.cpp:769",
+          "id": "ST377-1-59",
+          "quote": "MXF decoders should always use Header Metadata from a Closed Partition.",
+          "reason": "Reader only parses the Header Partition metadata, whatever its status, and never consults footer metadata. Writers only put metadata in the header, so files written by asdcplib are unaffected.",
+          "requirement": "Decoders should use Header Metadata from a Closed Partition (7.5)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:370, src/AS_02_internal.h:267",
+          "id": "ST377-1-60",
+          "quote": "shall manipulate and rewrite MXF files that comply to the 2004 version of SMPTE ST 377-1 such that all 2004 version numbers are preserved",
+          "reason": "No code path reads a foreign file and rewrites its header; all WriteToFile callers create new files.",
+          "requirement": "Rewriting a file made to the 2004 edition keeps the 2004 version numbers (6.5)",
+          "status": "not applicable",
+          "test": "-"
+        }
+      ],
+      "source": "pdf/SMPTE_ST377-1-2019.pdf",
+      "title": "Material Exchange Format (MXF) – File Format Specification"
+    },
+    {
+      "edition": "2021",
+      "file": "ST377-4.md",
+      "publisher": "SMPTE",
+      "rows": [
+        {
+          "code": "src/MDD.cpp:884, src/Metadata.cpp:75, src/Metadata.cpp:131",
+          "id": "ST377-4-01",
+          "quote": "The values of byte 14 and byte 15 shall be as follows in Table 2:",
+          "reason": "Keys verified byte by byte (06 0E 2B 34 02 53 01 01 0D 01 01 01 01 01 6x 00). No test writes or reads these sets.",
+          "requirement": "Set keys of the four classes (6.2, Tables 1 and 2): bytes 14-15 = 01 6A, 01 6B, 01 6C, 01 6D",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.cpp:3750, src/Metadata.cpp:3957, src/Metadata.cpp:4044, src/Metadata.cpp:4131",
+          "id": "ST377-4-02",
+          "quote": "MCALabelSubDescriptors shall be encoded as SMPTE ST 336 KLV Sets as specified in SMPTE ST 3771.",
+          "reason": "Encoded and decoded through the generic TLV writer and reader; InterchangeObject base supplies the SubDescriptor items. Untested.",
+          "requirement": "MCALabelSubDescriptors are KLV local sets as in ST 377-1 (6.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:896",
+          "id": "ST377-4-03",
+          "quote": "MCALabelSubDescriptors shall contain the required items and may contain the optional items listed below in Table 3.",
+          "reason": "All eight ULs match the tables byte for byte. No test.",
+          "requirement": "Property ULs of Table 3, Table 4 and Table 5 (Dictionary ID, Link ID, Tag Symbol, Tag Name, Channel ID, RFC 5646 language, SoundfieldGroupLinkID, GroupOfSoundfieldGroupsLinkID)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:1201, src/MDD.cpp:1840",
+          "id": "ST377-4-04",
+          "quote": "The MCA Title Version item is the version",
+          "reason": "ULs 01.05.10 to 01.05.13, 01.04.01.05/06, 03.02.01.02.20 to .23 match Table 3. No test.",
+          "requirement": "ULs of the optional descriptive items: Title, Title Version, Sub-Version, Episode, Partition Kind and Number, Audio Content Kind, Audio Element Kind, Content, Use Class",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.cpp:3754, src/Metadata.cpp:3818",
+          "id": "ST377-4-05",
+          "quote": "The MCA Label Dictionary ID item shall be the globally registered UL that unambiguously indicates the meaning of MCALabelSubDescriptor.",
+          "reason": "Read fails when a required item is missing (non-OPT read), write always emits them. Untested.",
+          "requirement": "Required items must be present: Dictionary ID, Link ID, Tag Symbol (Req in Table 3)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.cpp:3757, src/Metadata.cpp:3821, src/Metadata.h:932",
+          "id": "ST377-4-06",
+          "quote": "The MCA Tag Name item is an optional UTF16String that may be given to MCALabelSubDescriptor",
+          "reason": "optional_property with has_value on read, skipped on write when empty. Untested.",
+          "requirement": "Optional items are optional on both sides",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.h:924, src/MDD.cpp:1840",
+          "id": "ST377-4-07",
+          "quote": "MCA Content Subtype is an optional modifier to MCA Content.",
+          "reason": "The five items have no MDD entry and no member in MCALabelSubDescriptor, so they are ignored on read and lost on rewrite. They are Opt, so a writer may omit them, but a file carrying them cannot be round-tripped.",
+          "requirement": "Optional items 0x24-0x28 supported: MCA Content Subtype, Content Differentiator, Spoken Language Attribute, RFC 5646 Additional Spoken Languages, Additional Spoken Language Attributes",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1794, src/MXF.cpp:1831, src/MXF.cpp:1877, src/MXF.cpp:1945, src/AS_02_IAB.cpp:169",
+          "id": "ST377-4-08",
+          "quote": "The MCA Link ID item is a UUID that shall uniquely identify the Audio Channel, Soundfield Group and Group of Soundfield Groups instance",
+          "reason": "Random UUID per descriptor (GenRandomValue). Uniqueness is probabilistic, no collision check. Untested.",
+          "requirement": "MCA Link ID is a UUID that uniquely identifies each channel, group and group-of-groups instance",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1796, src/MXF.cpp:1835, src/MXF.cpp:1885, src/MXF.cpp:1953, src/MXF.cpp:1987",
+          "id": "ST377-4-09",
+          "quote": "The MCA Tag Symbol is a required UTF16String that shall consist of a minimum of 2 and a maximum of 8 alphanumeric characters",
+          "reason": "Symbol is \"ch\"/\"sg\" + label key. The FSKSync label (requires_prefix = true, MXF.cpp:1987) yields \"chFSKSync\", 9 characters, longer than 8. No length or character check exists in the parser. All other built-in labels give 3 to 7 characters.",
+          "requirement": "MCA Tag Symbol: 2 to 8 alphanumeric characters, starting with a letter",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1797, src/MXF.cpp:1836, src/MXF.cpp:1886, src/MXF.cpp:1954",
+          "id": "ST377-4-10",
+          "quote": "If present, MCA Tag Name is a long form or more descriptive form of MCA Tag Symbol.",
+          "reason": "Always written, from label_traits.tag_name (the ST 428-12 names). Untested.",
+          "requirement": "MCA Tag Name: optional human-readable long form",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1834, src/MXF.cpp:1884, src/MXF.cpp:1952, src/MXF.cpp:1854",
+          "id": "ST377-4-11",
+          "quote": "MCA Channel ID shall be the numerical channel identifier that indicates the channel placement within the packing order",
+          "reason": "1-based counter; \"-\" placeholders advance it, so ids follow the channel position. asdcp-wrap.cpp:1122 rejects a total differing from ChannelCount. Untested.",
+          "requirement": "MCA Channel ID: position of the channel in the packing order of the file",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1829, src/MXF.cpp:1875",
+          "id": "ST377-4-12",
+          "quote": "Each AudioChannelLabelSubDescriptor shall be associated with a single Audio Channel. The MCA Channel ID is used to make this association.",
+          "reason": "One descriptor and one ChannelID per channel symbol written. Untested.",
+          "requirement": "Each AudioChannelLabelSubDescriptor associated with a single Audio Channel through MCA Channel ID",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1833, src/MXF.cpp:1879, src/MXF.cpp:1947, src/Metadata.cpp:3974",
+          "id": "ST377-4-13",
+          "quote": "If an Audio Channel is not part of a Soundfield Group, the SoundfieldGroupLinkID shall not be included",
+          "reason": "Link set only while a group is open, absent otherwise. A channel belongs to at most one group. Untested.",
+          "requirement": "A channel in a Soundfield Group carries the group's MCA Link ID in SoundfieldGroupLinkID; a standalone channel carries none",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1819, src/MXF.cpp:1869, src/MXF.cpp:1937, src/MXF.cpp:1713",
+          "id": "ST377-4-14",
+          "quote": "The AudioChannelLabelSubDescriptor shall express the intended routing destination of the Audio Channel in the MCA Label Dictionary ID",
+          "reason": "Channels followed by a comma or at end of string are checked with ul_is_an_mca_channel. The last channel before ')' (MXF.cpp:1819-1825) is only checked for existence in the map, so \"51(L,R,C,LFE,Ls,51)\" labels a soundfield UL as an AudioChannelLabelSubDescriptor.",
+          "requirement": "Channel label expresses the routing destination, a channel UL, not a soundfield UL",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1780, src/MXF.cpp:1793, src/MXF.cpp:1696",
+          "id": "ST377-4-15",
+          "quote": "The SoundfieldGroupLabelSubDescriptor shall express the intended Soundfield Configuration for the Audio Channels in the group",
+          "reason": "Group symbol checked with ul_is_an_mca_group (facet byte 2 or 5.1.4 UL). Untested.",
+          "requirement": "Soundfield Group label carries a soundfield configuration UL",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1793, src/MXF.cpp:1805, src/MXF.cpp:1739, src/MXF.cpp:1786",
+          "id": "ST377-4-16",
+          "quote": "A SoundfieldGroupLabelSubDescriptor shall be referenced by one or more AudioChannelLabelSubDescriptors.",
+          "reason": "\"51()\" is rejected, but a string ending with an open group such as \"51(\" leaves an unreferenced group descriptor, no error. used_soundfields is declared and searched but never filled, so a repeated \"71(...)\" creates a second group descriptor.",
+          "requirement": "Every SoundfieldGroupLabelSubDescriptor is referenced by at least one channel; all channels of a group share its link ID",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.cpp:4049, src/Metadata.cpp:4060, src/Metadata.h:990",
+          "id": "ST377-4-17",
+          "quote": "When present, the GroupOfSoundfieldGroupsLinkID shall contain an array of MCA Link ID",
+          "reason": "Property is read and written. The MCA expression parser never sets it.",
+          "requirement": "A Soundfield Group in a Group of Soundfield Groups lists the GSG link IDs (UUID array)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.cpp:4131, src/Metadata.h:1008, src/AS_02_PCM.cpp:386, src/asdcp-wrap.cpp:1146",
+          "id": "ST377-4-18",
+          "quote": "A GroupOfSoundfieldGroupsLabelSubDescriptor shall be referenced by one or more SoundfieldGroupLabelSubDescriptors.",
+          "reason": "Class is read, written and accepted by both wrappers; decode_mca_string never creates one, so its reference rule is the caller's job.",
+          "requirement": "GroupOfSoundfieldGroupsLabelSubDescriptor exists and is referenced by one or more groups",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/asdcp-wrap.cpp:1154, src/AS_02_PCM.cpp:394",
+          "id": "ST377-4-19",
+          "quote": "all MCALabelSubDescriptor instances associated with the audio described by a File Package shall be contained within the same File Package.",
+          "reason": "Each descriptor is added to the header and its InstanceUID is pushed into the single WaveAudioDescriptor.SubDescriptors. Multi-package files are not produced. Untested.",
+          "requirement": "All MCA descriptors of a File Package are contained in that File Package; references stay inside it",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1798, src/MXF.cpp:1837, src/MXF.cpp:1889, src/MXF.cpp:1955, src/MXF.h:525, src/asdcp-wrap.cpp:518",
+          "id": "ST377-4-20",
+          "quote": "An RFC 5646 Spoken Language value shall not be present if there is no Dialog in the content.",
+          "reason": "The language (default \"en-US\" when none is given) is written on every channel and group, including LFE, FSKSync and SLVS, which carry no dialog. Only a per-channel \":lang\" form for SLVS exists.",
+          "requirement": "RFC 5646 Spoken Language shall not be present when there is no dialog",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1798, src/Metadata.h:934, src/asdcp-wrap.cpp:414, src/MXF.cpp:1843",
+          "id": "ST377-4-21",
+          "quote": "The RFC 5646 language tag is an ISO7 string conforming to RFC 5646",
+          "reason": "Stored as ISO8String (ASCII subset equals ISO7). The tag is not validated; any string given with -l is written.",
+          "requirement": "RFC 5646 tag must conform to RFC 5646",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.cpp:3786, src/Metadata.cpp:3828",
+          "id": "ST377-4-22",
+          "quote": "MCA Partition Number shall be present if and only if MCA Partition Kind is present.",
+          "reason": "Items are written independently; no cross-check on read or write. No CLI option sets either.",
+          "requirement": "MCA Partition Number present if and only if Partition Kind present",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.cpp:3802, src/Metadata.cpp:3832",
+          "id": "ST377-4-23",
+          "quote": "MCA Content shall only be present when the MCA Use Class item is present.",
+          "reason": "Independent optional properties; pairing not enforced. No CLI option sets either.",
+          "requirement": "MCA Content only with MCA Use Class and vice versa",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/as-02-wrap.cpp:1607",
+          "id": "ST377-4-24",
+          "quote": "MCA Audio Content Kind is a legacy value that has been superseded by MCA Content and should not be present.",
+          "reason": "Library supports both, and as-02-wrap writes them on request (options --mca-audio-content-kind, --mca-audio-element-kind). It is a \"should not\", and only an explicit user choice triggers it.",
+          "requirement": "Legacy MCA Audio Content Kind and Element Kind should not be present",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST377-4-25",
+          "quote": "If the RFC 5646 Spoken Language item is absent or null, the MCA Spoken Language Attribute shall not be present.",
+          "reason": "The Spoken Language Attribute, Additional Spoken Languages and Additional Attributes items are not implemented (see ST377-4-07), so these constraints cannot be violated.",
+          "requirement": "Spoken-language attribute items constrained by presence of language items (6.3.19 to 6.3.21)",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "src/MXFTypes.cpp:482, src/Metadata.cpp:3750",
+          "id": "ST377-4-26",
+          "quote": "These application-specific items shall be ignored if they are not recognized by a different implementation.",
+          "reason": "The set reader looks properties up by UL through the primer (FindTL); unknown tags are never consumed, hence ignored. Untested.",
+          "requirement": "Application-specific items not recognised are ignored",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST377-4-27",
+          "quote": "the value in the AudioChannelLabelSubDescriptor shall take precedence.",
+          "reason": "The library exposes the raw properties of each descriptor and applies no inheritance; precedence is for the consuming application. as-02-info only dumps each descriptor (src/as-02-info.cpp:544-553).",
+          "requirement": "Precedence between channel, group and group-of-groups property values (5.1.1.2, 5.1.2.2, 5.1.3.2)",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:166",
+          "id": "ST377-4-28",
+          "quote": "The MCA Label Dictionary ID item shall be the globally registered UL that unambiguously indicates the meaning of MCALabelSubDescriptor.",
+          "reason": "Symbol \"IAB\" (3 characters) and random Link ID are set. The dictionary UL value (IABSoundfield) belongs to ST 2067-201, not checked here.",
+          "requirement": "IAB soundfield label written with a Link ID, Symbol and Dictionary ID",
+          "status": "partly met",
+          "test": "-"
+        }
+      ],
+      "source": "pdf/SMPTE_ST377-4-2021.pdf",
+      "title": "MXF Multichannel Audio Labeling Framework"
+    },
+    {
+      "edition": "2009",
+      "file": "ST379-1.md",
+      "publisher": "SMPTE",
+      "rows": [
+        {
+          "code": "src/h__Writer.cpp:516, src/AS_DCP_JP2K.cpp:1271",
+          "id": "ST379-1-01",
+          "quote": "The MXF generic container shall comprise a contiguous sequence of one or more content packages",
+          "reason": "Writer emits essence KLVs back to back; reader locates frames by index and never checks contiguity; no test",
+          "requirement": "GC is a contiguous sequence of content packages (5.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:516, src/h__Writer.cpp:523",
+          "id": "ST379-1-02",
+          "quote": "There shall be only one instance of an item of any type in any one content package",
+          "reason": "Every writer call emits exactly one essence element per content package; no reader-side check; no test",
+          "requirement": "At most one item of each type per content package (5.3)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_JP2K.cpp:1271, src/AS_DCP_PCM.cpp:641, src/AS_DCP_MPEG2.cpp:620",
+          "id": "ST379-1-03",
+          "quote": "it shall represent the contents of a single frame or field",
+          "reason": "One KLV per frame in AS-DCP JP2K, PCM, MPEG2, data, and AS-02 JP2K (src/AS_02_JP2K.cpp:402); no test runs without media files",
+          "requirement": "Frame-based mapping: one content package represents one frame or field (5.4.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_internal.h:341, src/AS_02_internal.h:355, src/AS_02_PCM.cpp:416",
+          "id": "ST379-1-04",
+          "quote": "there shall be only one content package in the essence container",
+          "reason": "AS-02 PCM and IAB clip wrap write one KLV for the whole clip (length patched in FinalizeClip); no test checks it for PCM; IAB roundtrip test does not inspect the KLV layout",
+          "requirement": "Clip-based mapping: exactly one content package in the container (5.4.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:516, src/h__Writer.cpp:517, src/KLV.cpp:314, src/KLV.cpp:319",
+          "id": "ST379-1-05",
+          "quote": "shall be coded using the key-length-value (KLV) coding protocol according to SMPTE 336M",
+          "reason": "Writer emits 16-byte key plus 4-byte BER length; the IAB roundtrip test exercises write and read of one clip-wrapped element only, not the AS-DCP path",
+          "requirement": "Essence elements are KLV coded per ST 336 (5.6, 7)",
+          "status": "partly met",
+          "test": "src/as-02-iab-readframe-test.cpp::ReadFrame"
+        },
+        {
+          "code": "src/KLV.cpp:101, src/KLV.cpp:108, src/KM_util.cpp:658, src/KM_util.h:151",
+          "id": "ST379-1-06",
+          "quote": "The KLV length field and its application shall comply with SMPTE 377-1.",
+          "reason": "Writer always uses the 4-byte long form (src/KLV.h:44). Reader rejects any short-form length: KM_util.h:151 BER_length() returns 0 unless byte is 0x8n, KLV.cpp:101 errors \"zero BER length not allowed\", read_BER() KM_util.cpp:658 returns false when the high bit is clear. ST 377-1:2019 6.3.4: \"They shall respond to short or long-form BER encoding\"",
+          "requirement": "KLV length field complies with ST 377-1 (5.6.1); ST 377-1 requires decoders to accept short and long BER forms",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST379-1-07",
+          "quote": "the first metadata element shall set the metadata element identifier (byte 15) to ‘01h’",
+          "reason": "asdcplib writes and reads no system item; its mappings (ST 429-3, ST 2067-5 style) use none",
+          "requirement": "System item first element, up to 127 packets, system keys (6, Table 1)",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:74, src/MDD.cpp:77, src/MDD.cpp:86, src/MDD.cpp:1013, src/MDD.cpp:806, src/MDD.cpp:923, src/MDD.cpp:1738, src/MDD.cpp:1657",
+          "id": "ST379-1-08",
+          "quote": "Implementations shall use the essence element key as defined in Table 2.",
+          "reason": "Verified byte by byte: JPEG2000Essence 06.0e.2b.34.01.02.01.01.0d.01.03.01.15.01.08.00, MPEG2Essence ...15.01.05.00, WAVEssence ...16.01.01.00, WAVEssenceClip ...16.01.02.00, TimedTextEssence ...17.01.0b.01, DCDataEssence ...17.01.0d.00, JPEGXSEssence ...15.01.1a.00, IMF IAB element ...16.7f.0d.7f all match bytes 5-7 (01.02.01), 9-12 (0d.01.03.01) and a valid byte 13 (15h/16h/17h); bytes 8 varies as allowed; no test compares keys",
+          "requirement": "Essence element key follows Table 2 bytes 1-12 (7.1); byte 13 selects the item",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:74, src/MDD.cpp:86, src/MDD.cpp:923",
+          "id": "ST379-1-09",
+          "quote": "the correct item value shall be entered",
+          "reason": "Picture keys use 15h, sound 16h, data 17h; no key uses 18h (compound); no test",
+          "requirement": "Byte 13 values 15h-18h identify GC picture, sound, data, compound items (7.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_JP2K.cpp:1239, src/AS_DCP_PCM.cpp:612, src/AS_DCP_TimedText.cpp:648",
+          "id": "ST379-1-10",
+          "quote": "For a given essence element, this value shall be constant within the entire generic container (even when new elements are added).",
+          "reason": "Writers copy the key from the dictionary once and change only byte 16, so byte 14 never varies (01h; 7Fh for IAB). Writers never add elements. No test",
+          "requirement": "Byte 14 element count constant for the whole container (7.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:74, src/MDD.cpp:86, src/MDD.cpp:1738, src/MDD.cpp:1657",
+          "id": "ST379-1-11",
+          "quote": "Element type values shall be constrained to the range 01h~7Fh.",
+          "reason": "Types are 08h JP2K, 05h MPEG2, 01h/02h WAV, 0Bh timed text, 0Dh data and IAB, 1Ah JPEG XS, all in range and fixed; Atmos key is not (see ST379-1-19); no test",
+          "requirement": "Byte 15 element type within 01h-7Fh, constant (7.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_JP2K.cpp:1240, src/AS_DCP_PCM.cpp:613, src/AS_DCP_MPEG2.cpp:586, src/AS_DCP_DCData.cpp:475, src/AS_02_PCM.cpp:417",
+          "id": "ST379-1-12",
+          "quote": "It shall be set by the encoder to be unique amongst the elements in any one Item.",
+          "reason": "Every writer sets byte 16 to 01h (one element per item); no test",
+          "requirement": "Byte 16 element number 00h-7Fh, unique within the item, constant (7.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXFTypes.cpp:70, src/MXFTypes.cpp:79, src/MXFTypes.cpp:87, src/h__Reader.cpp:400",
+          "id": "ST379-1-13",
+          "quote": "Byte 16 shall be used to define the value of the element number in the range 00h~7Fh.",
+          "reason": "MatchIgnoreStream() ignores byte 8 (version) and byte 16 (element number) and compares bytes 13-15, so it accepts any element number; lenient on read, does not enforce uniqueness; no test",
+          "requirement": "Reader tolerance of the element number and registry version when matching keys",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:803, src/AS_02_internal.h:179, src/AS_02_PHDR.cpp:460",
+          "id": "ST379-1-14",
+          "quote": "Each essence element in a picture, sound, data or compound Item shall be described by a track in a MXF header metadata package.",
+          "reason": "Writer sets the File Package essence track TrackNumber to key bytes 13-16 (AS_DCP_internal.h:803, shared by AS-DCP and AS-02 via AddSourceClip). Reader never uses TrackNumber to link essence (src/h\\_\\_Reader.cpp matches keys against the expected UL only). No test",
+          "requirement": "Every essence element is described by a track whose Track Number is bytes 13-16 of its key (7.3)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:720, src/AS_DCP_internal.h:721, src/h__Writer.cpp:252, src/h__Writer.cpp:262",
+          "id": "ST379-1-15",
+          "quote": "Each track referenced by the header metadata package shall have a unique number that is directly linked to the element key value.",
+          "reason": "One essence track per file with BodySID 1 in Essence Container Data and in the body partition (or header partition in Interop mode); Material Package and timecode tracks keep the default TrackNumber 0 (src/Metadata.cpp:716). Encrypted essence is wrapped in the 02.7e EKLV key (MDD.cpp:83) but the track number still comes from the plaintext key. No test",
+          "requirement": "Track numbers unique and linked to the key within a partition via BodySID (6.3, 7.3)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:65, src/MDD.cpp:68, src/MDD.cpp:71, src/MDD.cpp:83, src/MDD.cpp:805, src/MDD.cpp:921, src/MDD.cpp:1226, src/MDD.cpp:1651, src/MDD.cpp:1664",
+          "id": "ST379-1-16",
+          "quote": "The common framework for a SMPTE label that identifies the essence container payload shall be as defined in Table 3.",
+          "reason": "WAVWrappingFrame/Clip, MPEG2_VES, FU frame wrap, timed text clip, DC data frame, GCP1/GCI1, IAB clip, JPEG XS and CryptEssence labels all have bytes 5-7 04.01.01, 9-12 0d.01.03.01, byte 13 02h; the Atmos private labels do not (ST379-1-19); no test",
+          "requirement": "Essence container label follows Table 3 (8)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:66, src/MDD.cpp:84, src/MDD.cpp:1227",
+          "id": "ST379-1-17",
+          "quote": "shall have a value in the range '01'h – '7F'h.",
+          "reason": "Mapping kinds in use: 06h, 04h, 0Ch, 7Eh, 13h, 1Dh, 21h, all within 01h-7Fh (Atmos excepted); no test",
+          "requirement": "Byte 14 mapping kind in 01h-7Fh, defined by the mapping document (8)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:65, src/MDD.cpp:83",
+          "id": "ST379-1-18",
+          "quote": "This value shall be forbidden.",
+          "reason": "No label in the table, and none the writers emit, has 01h in byte 13 of an essence container label; reader does not reject such a label; no test",
+          "requirement": "Byte 13 value 01h (experimental) is forbidden (8)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:1194, src/MDD.cpp:1191, src/AS_DCP_ATMOS.cpp:530",
+          "id": "ST379-1-19",
+          "quote": "Implementations shall use the essence element key as defined in Table 2.",
+          "reason": "PrivateDCDataEssence is 06.0e.2b.34.01.02.01.05.0e.09.06.01.00.00.00.00: bytes 9-12 are 0e.09.06.01 not 0d.01.03.01, bytes 13-15 are 00 (no GC item type, element type 0, count 0); the container label PrivateDCDataWrappingFrame is ...0e.09.06.05 with byte 13 = 00, not 02h (Table 3). The resulting TrackNumber is 00000001h. Deliberate (privately registered Dolby keys) but outside ST 379-1",
+          "requirement": "Dolby Atmos private essence key and container label",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:826, src/AS_DCP_internal.h:848, src/AS_DCP_internal.h:851, src/h__Writer.cpp:250, src/h__Writer.cpp:306",
+          "id": "ST379-1-20",
+          "quote": "This SMPTE label is the individual ‘essence container’ property used in the partition pack, in the preface set and in the appropriate file descriptor.",
+          "reason": "Label is written to the descriptor, Preface and partition packs. Partition packs additionally carry the GC Multiple Wrappings label (ASDCP_GCMULTI_PATCH, h\\_\\_Writer.cpp:307); encrypted files list the encrypted label instead of the plain one in Preface and partitions. Reader does not verify the labels; no test",
+          "requirement": "Essence container label recorded in partition pack, Preface and file descriptor (8)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:74, src/MDD.cpp:86",
+          "id": "ST379-1-21",
+          "quote": "Values for byte 13 of ‘05h’, ‘06h’ and ‘07h’ shall be reserved for essence elements defined in SMPTE 331M.",
+          "reason": "No key written uses 05h-07h in byte 13; no test",
+          "requirement": "Item type bytes 05h-07h reserved for SMPTE 331M elements (7.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Reader.cpp:442, src/h__Reader.cpp:456",
+          "id": "ST379-1-22",
+          "quote": "KLV coding allows a decoder to identify each component by its 16-byte Universal label ‘key’ and skip any component it cannot recognize",
+          "reason": "Reader jumps to each frame through the index offset; an unexpected key at that offset returns RESULT_FORMAT instead of skipping to the next KLV; no test with interleaved fill or foreign KLV items",
+          "requirement": "Decoder skips KLV items it does not recognise (5.6 informative, 377-1 decoders)",
+          "status": "partly met",
+          "test": "-"
+        }
+      ],
+      "source": "pdf/SMPTE_ST379-1-2009.pdf",
+      "title": "SMPTE ST 379-1:2009 Television - Material Exchange Format (MXF) - MXF Generic Container"
+    },
+    {
+      "edition": "2005",
+      "file": "ST381-1.md",
+      "publisher": "SMPTE",
+      "rows": [
+        {
+          "code": "src/MDD.cpp:77, src/AS_DCP_MPEG2.cpp:585",
+          "id": "ST381-1-01",
+          "quote": "For frame wrapped MPEG pictures, this shall be 05h.",
+          "reason": "Key 06.0E.2B.34.01.02.01.01.0D.01.03.01.15.01.05.00 checked byte by byte against Table 2 (13=15h, 15=05h); writer sets byte 16 (element number) to 1 at AS_DCP_MPEG2.cpp:586. Test not run (media absent) and only checks a byte round trip",
+          "requirement": "6.1.2: frame-wrapped MPEG picture element key has item type 15h, element type 05h; bytes 1-12 from ST 379",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_MPEG2.cpp:620",
+          "id": "ST381-1-02",
+          "quote": "all video streams (even when PES wrapping is employed) shall be wrapped using a picture element key",
+          "reason": "The one essence stream written is video and uses the picture key. Not exercised by a run test",
+          "requirement": "6: every video stream, even PES-wrapped, uses a picture element key",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/KLV.h:44, src/KLV.cpp:152, src/AS_DCP_MPEG2.cpp:620",
+          "id": "ST381-1-03",
+          "quote": "The length field of the KLV coded element shall be 4 bytes BER long-form encoded (i.e., 83h.xx.yy.zz) for frame wrapping.",
+          "reason": "MXF_BER_LENGTH = 4 is passed to Kumu::write_BER for every frame. No test inspects the length bytes",
+          "requirement": "6.1.4: frame-wrapping KLV length is 4-byte BER long form (83h)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MPEG2_Parser.cpp:348, src/MPEG2_Parser.cpp:150, src/MPEG2_Parser.cpp:439, src/MPEG2_Parser.cpp:542",
+          "id": "ST381-1-04",
+          "quote": "The value field of the KLV coded element shall be the video access unit for frame wrapping.",
+          "reason": "AUs starting with a sequence header (plus GOP) or a picture header are split correctly. An AU that starts with a GOP header not preceded by a sequence header is rejected: Goto_GOP only accepts ST_SEQ or ST_EXT (MPEG2_Parser.cpp:154-157), so a GOP header after slices returns RESULT_STATE, and the frame-start check at :439 and :542 allows only SEQ_START or PIC_START. Streams with one sequence header and many GOP headers fail. Test not run",
+          "requirement": "6.1.5 and 4.1: frame-wrapped value is one video access unit; an AU starts at the sequence or GOP header if present, else the picture header",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_MPEG2.cpp:608, src/MPEG2_Parser.cpp:472",
+          "id": "ST381-1-05",
+          "quote": "There shall be one video access unit.",
+          "reason": "WriteFrame writes one parser-delimited frame per KLV; the parser ends a frame at the next picture or sequence header (MPEG2_Parser.cpp:316-329). Not exercised by a run test",
+          "requirement": "5.1.2: exactly one video access unit per content package",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:68",
+          "id": "ST381-1-06",
+          "quote": "this byte shall have the correct value of stream_id that would be used if the content were PES",
+          "reason": "Bytes 13=02h, 14=04h, 15=60h (stream_id E0h & 7Fh) match. Value 60h is fixed: only video stream 0 is labelled, never other stream_id values. See ST381-1-07 for byte 16",
+          "requirement": "7, Table 5: essence container UL bytes 13-15 (02h generic container, 04h MPEG ES, stream_id bits 6..0)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:70, src/AS_DCP_MPEG2.cpp:594",
+          "id": "ST381-1-07",
+          "quote": "It is set according to table 6.",
+          "reason": "MPEG2_VESWrappingFrame ends in 0x60, 0x00 (MDD.cpp:69-70); Table 6 defines 00h as \"Not used\" and 01h as Frame Wrapping. The label written into the descriptor and the partition packs carries byte 16 = 00h",
+          "requirement": "7, Table 6: byte 16 of the essence container UL is 01h for frame wrapping",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:826, src/AS_DCP_internal.h:848, src/AS_DCP_internal.h:851",
+          "id": "ST381-1-08",
+          "quote": "used in the partition pack, in the preface set and in the appropriate file descriptor",
+          "reason": "The label (with the byte 16 defect of ST381-1-07) is stored in the descriptor EssenceContainer and pushed to the header partition and Preface lists; a GCMulti label is also added (AS_DCP_internal.h:834). Not exercised by a run test",
+          "requirement": "7: the label is the essence container property in the partition pack, preface and file descriptor",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.h:625, src/Metadata.cpp:2563, src/AS_DCP_MPEG2.cpp:565",
+          "id": "ST381-1-09",
+          "quote": "the descriptor below which extends the CDCI descriptor shall be used",
+          "reason": "MPEG2VideoDescriptor derives from CDCIEssenceDescriptor and is the descriptor created by the MPEG writer. Not exercised by a run test",
+          "requirement": "8.1: MPEG video descriptor extends the CDCI descriptor",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:677, src/Metadata.cpp:2566",
+          "id": "ST381-1-10",
+          "quote": "Local tags shall be allocated using the primer pack mechanism defined in the MXF file format descriptor.",
+          "reason": "Key 06.0E.2B.34.02.53.01.01.0D.01.01.01.01.01.51.00 matches Table 8. Tags are allocated by the generic primer code of ST 377-1 (not verified in this row). Not exercised by a run test",
+          "requirement": "8.1.1, Table 8: set key bytes 14-15 = 01h 51h; local tags via the primer pack",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:680, src/MDD.cpp:683, src/MDD.cpp:686, src/MDD.cpp:689, src/MDD.cpp:692, src/MDD.cpp:695, src/MDD.cpp:698, src/MDD.cpp:701, src/MDD.cpp:704, src/MDD.cpp:707",
+          "id": "ST381-1-11",
+          "quote": "TRUE if the essence consists of a",
+          "reason": "Item designators 04.01.06.02.01.02 through .09, .0B (BitRate) and .0A (ProfileAndLevel) all match Table 7 byte by byte, all marked optional. Not exercised by a run test",
+          "requirement": "8.1, Table 7: ULs of the ten optional descriptor items",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.h:636, src/Metadata.h:637, src/Metadata.cpp:2608, src/Metadata.cpp:2612, src/Metadata.cpp:2638, src/Metadata.cpp:2639",
+          "id": "ST381-1-12",
+          "quote": "Specifies the maximum occurring",
+          "reason": "Both properties are declared ui8_t and read and written with ReadUi8 and WriteUi8 (1 byte). Table 7 gives Uint16, Len 2. A reader following the standard misparses any file asdcplib writes with these set; asdcplib itself never sets them (ST381-1-13), so only files from other writers are affected. BPictureCount has the same defect (cell text \"Specifies the maximum number of B\")",
+          "requirement": "8.1, Table 7: MaxGOP and BPictureCount are Uint16 (2 bytes)",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_MPEG2.cpp:96, src/MPEG2_Parser.cpp:210, src/MPEG2_Parser.cpp:229",
+          "id": "ST381-1-13",
+          "quote": "The properties in table 7 should be used only when the values are constant throughout the essence described.",
+          "reason": "Writer sets CodedContentType, LowDelay, BitRate and ProfileAndLevel from the first sequence header and extension only. SingleSequence, ConstantBFrames, ClosedGOP, IdenticalGOP, MaxGOP, BPictureCount are never set (all optional). Values are taken from the first headers without checking they stay constant",
+          "requirement": "8.1: descriptor properties describe constant stream values; writer fills what it parses",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MPEG.h:192, src/MPEG2_Parser.cpp:237, src/AS_DCP.h:657",
+          "id": "ST381-1-14",
+          "quote": "Specifies the MPEG-2 video profile",
+          "reason": "Accessor returns 12 bits (m_p[0]\\<<4 | m_p[1]>>4, including the 4-bit extension id) and the ui8_t field keeps the low 8 bits, so the stored value is correct (0x148 becomes 0x48). Correct only through truncation; no test",
+          "requirement": "8.1: ProfileAndLevel is the 8-bit profile_and_level_indication of the sequence extension",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MPEG.h:171, src/MPEG2_Parser.cpp:222, src/MPEG2_Parser.cpp:253",
+          "id": "ST381-1-15",
+          "quote": "Maximum bit rate of MPEG video",
+          "reason": "Value is bit_rate_value x 400 from the sequence header. The bit_rate_extension is ignored (TODO at MPEG2_Parser.cpp:253), so rates above the 18-bit field are truncated. It is the rate in the first sequence header, not a verified maximum",
+          "requirement": "8.1: BitRate is the maximum bit rate of the video ES in bit/s",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MPEG2_Parser.cpp:238, src/MPEG2_Parser.cpp:239",
+          "id": "ST381-1-16",
+          "quote": "an enumerated value which tells if the",
+          "reason": "Set to 1 or 2 from the progressive_sequence flag, a property of the coded sequence, not of the original content. Values 0 and 3 are never produced. No test",
+          "requirement": "8.1: CodedContentType enumerates Unknown 0, Progressive 1, Interlaced 2, Mixed 3",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_MPEG2.cpp:646, src/MPEG2_Parser.cpp:282, src/MPEG2_Parser.cpp:552, src/AS_DCP.h:673",
+          "id": "ST381-1-17",
+          "quote": "Offset in edit units from Display Order to Coded Order",
+          "reason": "Writer stores Entry.TemporalOffset = -temporal_reference (the picture header field). For I B B P coded as I P B B (tr 0,3,1,2) it writes 0,-3,-1,-2; ST 377-1 lookup (display n + entry[n].TemporalOffset) and the Table A.5 example need +1,-1 style display-to-coded differences (0,+1,+1,-2). Correct only for I-only and non-reordered streams. temporal_ref is also truncated to ui8_t (MPEG2_Parser.cpp:282, AS_DCP.h:673)",
+          "requirement": "A.2: Temporal Offset is the offset in edit units from display order to coded order; index entries are in transmission order",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_MPEG2.cpp:636, src/AS_DCP_MPEG2.cpp:638, src/AS_DCP_MPEG2.cpp:647, src/MXF.h:358",
+          "id": "ST381-1-18",
+          "quote": "This is the offset measured in edit units (not frames) to the key frame (I frame) required for decoding the indexed picture.",
+          "reason": "Offset is 0 - (frames since the last GOP header, coded order), so it points at the GOP start, which is the I frame in normal streams. Counting restarts at a GOP header, not at an I picture; streams without GOP headers keep growing the counter. Out-of-range handling: see ST381-1-22",
+          "requirement": "A.2: Key Frame Offset is the offset in edit units to the key frame, zero for a key frame, negative for MPEG-2",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_MPEG2.cpp:636, src/AS_DCP_MPEG2.cpp:641, src/MPEG2_Parser.cpp:348, src/MPEG2_Parser.cpp:556",
+          "id": "ST381-1-19",
+          "quote": "A sequence_header and a closed_GOP shall be present at the indexed picture.",
+          "reason": "Bit 7 (0x80) is set when the frame has a GOP header with closed_gop=1; presence of a sequence header is never tested (FrameParser keeps only m_HasGOP and m_ClosedGOP). A closed GOP with no sequence header is flagged as random access",
+          "requirement": "A.2 flag bit 7: random access point requires sequence_header and closed_GOP at the indexed picture",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_MPEG2.cpp:636, src/AS_DCP_MPEG2.cpp:639",
+          "id": "ST381-1-20",
+          "quote": "This bit marks a sequence_header in the long GOP MPEG stream.",
+          "reason": "Bit 6 (0x40) is set for every frame with a GOP header (FrameBuf.GOPStart), not for a sequence header. A sequence header without a GOP header is not flagged; a GOP header without a sequence header is flagged",
+          "requirement": "A.2 flag bit 6: marks a sequence_header; set whenever bit 7 is set",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_MPEG2.cpp:628, src/AS_DCP_MPEG2.cpp:286, src/AS_DCP_MPEG2.cpp:309",
+          "id": "ST381-1-21",
+          "quote": "These bits may be set naively or may be set strictly depending on picture type.",
+          "reason": "Writer sets I=00h, P=22h, B=33h, i.e. naive bits 5,4 and picture type in bits 1,0, as required. FrameType() reads bits 1,0 (:286) but ReadFrame() derives FrameBuffer type from bits 5,4 (:309-315): a file with strict flags (e.g. backward-only B = 01 in bits 5,4) is reported as FRAME_U. Annex B.2 says the picture type is in bits 1,0",
+          "requirement": "A.2 flags 5,4 (prediction, naive or strict) and 1,0 (picture type)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_MPEG2.cpp:646, src/AS_DCP_MPEG2.cpp:647, src/AS_DCP_MPEG2.cpp:648",
+          "id": "ST381-1-22",
+          "quote": "then bit 3 of the flags shall be set, and this property shall be clipped to the maximum value which can be represented",
+          "reason": "Offsets are stored in i8_t by plain assignment from 32-bit values: a GOP over 127 frames wraps instead of clipping, and bit 3 (0x08) is never set anywhere in the writer",
+          "requirement": "A.2: out-of-range Temporal Offset or Key Frame Offset sets bit 3 and clips the value",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_MPEG2.cpp:592, src/AS_DCP_MPEG2.cpp:616, src/AS_DCP_MPEG2.cpp:617",
+          "id": "ST381-1-23",
+          "quote": "the element delta values shall include the lengths of the",
+          "reason": "Single delta entry (-1, 0, 0): reordered, slice 0, delta 0. StreamOffset is taken before the KLV is written, so entries address the key. VBR index (no edit unit byte count). Not exercised by a run test, and the reordering semantics depend on ST381-1-17",
+          "requirement": "A.3: frame-wrapped delta entry points at the first byte of the KLV key; picture entry has PosTableIndex -1",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:742, src/AS_DCP_internal.h:785, src/AS_DCP_MPEG2.cpp:596",
+          "id": "ST381-1-24",
+          "quote": "a time code track should be present in the MXF header metadata which accurately reflects the time code information found in the stream",
+          "reason": "A time code track is written in both packages, always starting at 0; the time code in the GOP headers is not parsed. The text is a recommendation (\"should\")",
+          "requirement": "4.5.9: time code track recommended and should reflect the time code in the stream",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MPEG2_Parser.cpp:439, src/AS_DCP_MPEG2.cpp:596",
+          "id": "ST381-1-25",
+          "quote": "a decoder shall assume that the desired start point of the track is the first frame of the track",
+          "reason": "Writer starts the track at the first stream frame with origin 0 and never hides pre-charge frames. The parser only requires the stream to start with a sequence or picture header, it does not check that the first picture is decodable. Reader behaviour on undecodable first frames is not implemented",
+          "requirement": "4.3: origin and unknown-origin handling for streams whose first frame is not decodable",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MPEG2_Parser.cpp:316, src/MPEG2_Parser.cpp:348, src/MPEG.h:225",
+          "id": "ST381-1-26",
+          "quote": "all capture devices shall be able to parse the video stream to create this signaling",
+          "reason": "Picture coding type, temporal reference and closed GOP flag are parsed; AFD (mentioned in the same clause) is not. Defects in how the values are indexed: ST381-1-17, -19, -20",
+          "requirement": "4.5.8: capture devices parse the stream to signal picture type, GOP and temporal data",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_MPEG2.cpp:596",
+          "id": "ST381-1-27",
+          "quote": "MXF encoders and decoders shall comply with the KAG rules in the MXF format document.",
+          "reason": "Defers entirely to ST 377-1; see the ST377-1 matrix for KAG and fill handling. Not verified here",
+          "requirement": "6.4.4: no KAG requirement of its own; ST 377-1 KAG rules apply",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MPEG2_Parser.cpp:439",
+          "id": "ST381-1-28",
+          "quote": "then the multiplex shall be split into its component parts prior to wrapping",
+          "reason": "asdcplib wraps only a raw video elementary stream (parser demands a sequence or picture start code); it never reads PS, TS or PES input and writes no sound or data elements or multiple descriptor",
+          "requirement": "5: MPEG multiplexes (PS, TS) and PES must be demultiplexed before wrapping; 8: multiple descriptor for sound/data",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST381-1-29",
+          "quote": "Three types of KLV wrapping are specified for the MPEG body structure:",
+          "reason": "Only frame wrapping is implemented for MPEG-2; clip and custom wrapping keys and labels are never generated",
+          "requirement": "5.2, 5.3, 6.1.2: clip wrapping (06h, 8-byte BER) and custom wrapping (07h, Table 1 modes)",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST381-1-30",
+          "quote": "This will create the need for a multiple descriptor in the file package which describes the essence.",
+          "reason": "Single-essence track file (video only); audio lives in separate PCM track files",
+          "requirement": "6.2, 6.3: sound and data elements with MPEG keys; 4.2.1 and 4.4 external audio",
+          "status": "not applicable",
+          "test": "-"
+        }
+      ],
+      "source": "pdf/SMPTE_ST381-1-2005.pdf",
+      "title": "Television - Material Exchange Format (MXF) - Mapping MPEG Streams into the MXF Generic Container"
+    },
+    {
+      "edition": "2023",
+      "file": "ST382.md",
+      "publisher": "SMPTE",
+      "rows": [
+        {
+          "code": "src/MDD.cpp:86, src/MDD.cpp:1013, src/AS_DCP_PCM.cpp:612, src/AS_02_PCM.cpp:416",
+          "id": "ST382-01",
+          "quote": "Wave Frame-Wrapped Element",
+          "reason": "Keys 06.0E.2B.34.01.02.01.01.0D.01.03.01.16.01.01.00 (frame) and ...16.01.02.00 (clip) match byte by byte (item 16h, count 01h, type 01h or 02h); writer sets byte 16 = 1 (AS_DCP_PCM.cpp:613, AS_02_PCM.cpp:417). AES (03h, 04h) and custom (0Bh, 0Ch) types are never generated. Test not run (media absent)",
+          "requirement": "6.5.1, Table 1: key bytes 13-16 for frame-wrapped (01h) and clip-wrapped (02h) wave sound elements; count in byte 14, element number in byte 16",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_PCM.cpp:613, src/AS_02_PCM.cpp:417",
+          "id": "ST382-02",
+          "quote": "Each element within an item shall have a unique value between 0 and 7Fh",
+          "reason": "One sound element per container, number fixed at 1. Trivially unique and constant; no test",
+          "requirement": "6.5.4: element number unique per item, 00h to 7Fh, constant over the container",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/KLV.cpp:152, src/AS_DCP_PCM.cpp:641, src/AS_02_internal.h:358, src/AS_02_internal.h:387",
+          "id": "ST382-03",
+          "quote": "For frame wrapping, the length field of the KLV-coded element shall be 4 bytes BER long-form encoded",
+          "reason": "Frame: MXF_BER_LENGTH = 4 (KLV.h:44). Clip: write_BER(..., 8) at open and again when the real size is patched in at close. No test inspects the bytes",
+          "requirement": "6.5.5: 4-byte BER length for frame wrapping, 8-byte BER (87h) for clip wrapping",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_PCM.cpp:458, src/AS_02_internal.h:341, src/AS_02_internal.h:372, src/AS_DCP_PCM.cpp:641",
+          "id": "ST382-04",
+          "quote": "In a clip-wrapped file, the element value shall be the complete wave audio data.",
+          "reason": "AS-02 writes one open-ended KLV and patches its length at Finalize; AS-DCP frame i carries samples i x N to (i+1) x N-1, aligned to picture frame i. Last partial frame: PCM_Parser.cpp:191-193 zero-pads, but ContainerDuration is data_len / frame size (PCM_Parser.cpp:112), rounded down, so a final partial frame is not counted. Test not run",
+          "requirement": "6.5.6: clip-wrapped value is the whole wave data; frame-wrapped audio starts where the synchronized picture frame starts",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:65, src/MDD.cpp:1148, src/AS_DCP_PCM.cpp:619, src/AS_02_PCM.cpp:424, src/AS_DCP_internal.h:826",
+          "id": "ST382-05",
+          "quote": "The values for the container UL are given in Table 6.",
+          "reason": "WAVWrappingFrame = ...0D.01.03.01.02.06.01.00 and WAVWrappingClip = ...02.06.02.00 match Table 6 (byte 16 reserved 00h). Label goes into the descriptor and the container lists. AES and custom variants (03h, 04h, 08h-0Bh) not generated. No test",
+          "requirement": "6, Table 6 and 10: essence container label 02h, 06h (AES-BWF), 01h or 02h, 00h",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP.h:904, src/AS_02.h:101, src/Wav.cpp:48",
+          "id": "ST382-06",
+          "quote": "Each sample shall be carried in the smallest number of bytes necessary to completely contain the data",
+          "reason": "CalcSampleSize = (QuantizationBits / 8) x ChannelCount truncates: 20-bit audio gets 2 bytes per sample, the standard needs 3 (ceil to bytes). The WAV header writer uses (bits + 7) / 8 (Wav.cpp:48), so the two disagree. Frame size, index byte count and AS-02 sample counting all use the truncating form. QuantizationBits is not range-checked by either writer. Exact for 16 and 24 bit",
+          "requirement": "6: samples use the smallest number of whole bytes",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/PCM_Parser.cpp:118, src/PCM_Parser.cpp:173, src/Wav.cpp:336, src/Wav.cpp:338",
+          "id": "ST382-07",
+          "quote": "stored as a little-endian integer (least significant byte first)",
+          "reason": "AIFF input (big-endian samples, parsed at Wav.cpp:301-370) is accepted by WAVParser (PCM_Parser.cpp:118-131) and its bytes are copied verbatim by ReadFrame (PCM_Parser.cpp:173) with no byte swap anywhere in the read or write path. Resulting MXF holds big-endian samples; the standard states it does not define big-endian sound. WAV and RF64 input are little-endian and pass through unchanged",
+          "requirement": "6: samples are stored little-endian",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/PCM_Parser.cpp:173, src/AS_DCP_PCM.cpp:641",
+          "id": "ST382-08",
+          "quote": "Data shall be aligned to the most significant bit, and unused bits shall be set to zero.",
+          "reason": "Sample bytes are not modified or checked: alignment, zero padding and channel order are whatever the input file has (RIFF PCM already satisfies this). No validation, no test",
+          "requirement": "6: data aligned to the most significant bit, unused bits zero; channels interleaved by channel number",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:794, src/AS_DCP_internal.h:817",
+          "id": "ST382-09",
+          "quote": "The top-level file package shall have one track per mapped wave audio essence stream.",
+          "reason": "One sound track in the file package (plus a timecode track), linked to the descriptor by LinkedTrackID. Not exercised by a run test",
+          "requirement": "6: top-level file package has one track per mapped wave stream",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP.h:910, src/AS_DCP.h:917, src/AS_DCP_PCM.cpp:222",
+          "id": "ST382-10",
+          "quote": "then the audio element shall have the same size in each content package",
+          "reason": "Constant frame size = ceil(AudioSamplingRate / EditRate) samples; CBR index uses it (AS_DCP_PCM.cpp:239). Correct for every edit rate the writer accepts. Test not run",
+          "requirement": "6.2: when the sample rate is an integer multiple of the frame rate, every element has the same size",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP.h:912, src/AS_DCP_PCM.cpp:575, src/AS_DCP_PCM.cpp:297, src/AS_02.h:107",
+          "id": "ST382-11",
+          "quote": "then the number of samples in each element shall vary such that a correct aggregate rate is maintained",
+          "reason": "No variable-size or 5-frame pattern support: size is ceil() of the ratio. The AS-DCP writer and reader accept only the edit rates listed at AS_DCP_PCM.cpp:575-591 and 297-314 with 48 kHz or 96 kHz audio (checked: 16, 18 (200/11), 20, 22 (240/11), 23.98 and the integer rates all give integer samples per frame), so the case never arises there; a frame-wrapped file with 30000/1001 is refused. AS_02.h:107 applies ceil() to any edit rate but only to chunk reads of a clip-wrapped file",
+          "requirement": "6.2: when the rate is not an integer multiple the sample count per element varies to keep the aggregate rate",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_PCM.cpp:619",
+          "id": "ST382-12",
+          "quote": "MXF encoders and decoders shall comply with the KAG rules in the MXF format document",
+          "reason": "Defers to ST 377-1; see the ST377-1 matrix. Not verified here",
+          "requirement": "6.6, 6.2: KAG rules come from ST 377-1; sound elements follow ST 379",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST382-13",
+          "quote": "A value of N in the Channel ID property identifies the Nth channel within the essence.",
+          "reason": "Optional mechanism for Source Clips in a material package; asdcplib's material package SourceClip never sets Channel IDs and decoders do not interpret them",
+          "requirement": "6.1, Annex E: Channel ID semantics and N-to-M channel mapping (optional)",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "src/Wav.cpp:162, src/Wav.cpp:175, src/Wav.cpp:192",
+          "id": "ST382-14",
+          "quote": "A minimum implementation shall map all of the RIFF chunks that are required by the AES31-2 specification.",
+          "reason": "The fmt and data chunks are parsed; every other chunk is skipped without a message (Wav.cpp:192-195). fmt and data are the chunks needed for plain WAV; bext for BWF is dropped, see ST382-19",
+          "requirement": "7.1: a minimum implementation maps every RIFF chunk AES31-2 requires",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_PCM.cpp:44, src/AS_DCP_PCM.cpp:47, src/Wav.cpp:56, src/Wav.cpp:185",
+          "id": "ST382-15",
+          "quote": "For MXF, the parameters in Table 2 are carried as individual items in the Wave Audio Essence Descriptor set.",
+          "reason": "nChannels, nSamplesPerSec, nAvgBytesPerSec, nBlockAlign, nBitsPerSample go to ChannelCount, AudioSamplingRate, AvgBps, BlockAlign, QuantizationBits (AS_DCP_PCM.cpp:50-53). Only WAVE_FORMAT_PCM and EXTENSIBLE are accepted (Wav.cpp:179); other wFormatTag values are refused, which matches the PCM-only scope. AudioSamplingRate is rounded to an integer rate (Wav.cpp:63). Test not run",
+          "requirement": "7.2, Table 2: fmt chunk fields map to descriptor properties",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Wav.cpp:274, src/Wav.cpp:275, src/Wav.cpp:188, src/AS_DCP_PCM.cpp:52, src/AS_DCP_PCM.cpp:570",
+          "id": "ST382-16",
+          "quote": "Specifies the block alignment of the data, in bytes.",
+          "reason": "AIFF path: BlockAlign = sampleSize / 8 with no channel count (Wav.cpp:274), so a stereo 24-bit AIFF gets BlockAlign 3 instead of 6, and AvgBps follows from it (Wav.cpp:275). The WAV path copies BlockAlign from the file without recomputing, and neither writer (SetSourceStream) checks BlockAlign or AvgBps against channels and bits. Correct for ordinary WAV input",
+          "requirement": "7.2: nBlockAlign for PCM is nChannels x floor((nBitsPerSample + 7) / 8)",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_PCM.cpp:47, src/AS_02_PCM.cpp:381",
+          "id": "ST382-17",
+          "quote": "When in an audio-only file, it should be set to the same value as Wave Audio Essence Descriptor :: Audio Sampling Rate",
+          "reason": "AS-DCP sets SampleRate to the video edit rate (frame-wrapped, interleave-style); AS-02 clip wrapping sets it to AudioSamplingRate. Both follow the clause. No test",
+          "requirement": "7.2: Sample Rate is the frame rate in an interleave, equal to Audio Sampling Rate in an audio-only file",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.cpp:1541, src/MDD.cpp:664, src/MDD.cpp:1438, src/AS_DCP_PCM.cpp:44",
+          "id": "ST382-18",
+          "quote": "this optional property should be absent from the descriptor set",
+          "reason": "PCM_ADesc_to_MD never sets SoundEssenceCoding and the optional-property rule omits an empty value on write (MXFTypes.cpp:621), as required. The default label exists in the dictionary (MDD.cpp:1438-1440) but is never used: the reader neither applies the default nor refuses a non-PCM coding UL (only PCM is handled, so a compressed file would be misread as PCM)",
+          "requirement": "7.2.1: Sound Essence Coding absent for plain PCM; absent means 04.02.02.01.01.00.00.00 for decoders",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Wav.cpp:192, src/Wav.cpp:194",
+          "id": "ST382-19",
+          "quote": "Where the <bext> chunk is present, the required parameters shall be mapped exactly to items within the file package set.",
+          "reason": "The bext chunk of a BWF input is skipped silently (Wav.cpp:192-195): no creation date, no TimeReference to Origin, no UMID, no coding history is carried. Applies only when the input is a BWF with a bext chunk (clause 7 is conditional on BWF metadata being available)",
+          "requirement": "7.3, Table 3: when a bext chunk is present its required parameters (dates, time reference to track Origin, UMID, coding history) are mapped",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.h:443, src/MDD.cpp:722",
+          "id": "ST382-20",
+          "quote": "MXF encoders shall copy all parameters of the <levl> chunk to the associated properties of the Wave Audio Essence Descriptor set.",
+          "reason": "WaveAudioDescriptor has only BlockAlign, SequenceOffset, AvgBps and ChannelAssignment (Metadata.h:448-451); the nine Peak Envelope properties of Table A.1 do not exist. A levl chunk is dropped silently. The dictionary holds a PeakEnvelopeData entry with local tag 3D.0E (MDD.cpp:722-724) where Table A.1 gives 3D.31; nothing uses it. Applies only to input with a levl chunk",
+          "requirement": "7.4.1: peak envelope (levl) chunk copied to descriptor properties",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.h:443",
+          "id": "ST382-21",
+          "quote": "MXF encoders shall preserve the coding history field of the <bext> chunk and all of the fields of the <qlty> chunk",
+          "reason": "No Wave Audio Physical Descriptor, no Unknown Chunk set and no qlty properties exist in Metadata.\\* or MDD.cpp. Chunks are dropped (Wav.cpp:192-195). Applies only to BWF input carrying those chunks; carrying unknown chunks is a \"should\"",
+          "requirement": "7.4.2, A.3, A.4: bext coding history and qlty fields kept in a Wave Audio Physical Descriptor; unknown chunks in Unknown Chunk sets",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:710, src/Metadata.cpp:1623",
+          "id": "ST382-22",
+          "quote": "Defines the Wave Audio Essence Descriptor Set (a collection of Parametric metadata)",
+          "reason": "Key 06.0E.2B.34.02.53.01.01.0D.01.01.01.01.01.48.00 matches. The descriptor derives from GenericSoundEssenceDescriptor. Not exercised by a run test",
+          "requirement": "A.1, Table A.2: Wave Audio Essence Descriptor set key (bytes 14-15 = 01h 48h)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:713, src/MDD.cpp:719, src/Metadata.cpp:1643, src/Metadata.cpp:1648, src/Metadata.cpp:1662, src/Metadata.cpp:1664",
+          "id": "ST382-23",
+          "quote": "Sample Block alignment",
+          "reason": "ULs 04.02.03.02.01 and 04.02.03.03.05 and tags 3D.0A and 3D.09 match; both are non-optional and always written (BlockAlign as UInt16, AvgBps as UInt32). No test",
+          "requirement": "A.1: Block Align and Average Bytes Per Second are required; ULs and tags 3D.0A, 3D.09",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:716, src/Metadata.cpp:1645, src/Metadata.cpp:1663",
+          "id": "ST382-24",
+          "quote": "Zero-based ordinal frame number of first essence data within five-frame sequence (see 6.2)",
+          "reason": "Property, UL 04.02.03.02.02 and tag 3D.0B are correct and read and written when present. Never set by any writer (no field in PCM::AudioDescriptor). Optional, and no five-frame patterns exist (ST382-11)",
+          "requirement": "A.1: optional Sequence Offset, the first frame's position in a five-frame sequence",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_PCM.cpp:56, src/MDD.cpp:848, src/Metadata.cpp:1665",
+          "id": "ST382-25",
+          "quote": "MXF encoders should set the optional Channel Assignment property of the Wave Audio Essence Descriptor",
+          "reason": "Set from the ChannelFormat enum (DCP configurations 1-5 and the MCA label) at AS_DCP_PCM.cpp:58-87; left absent for CF_NONE, the default for WAV input. UL designator and tag match Table A.1. Label values themselves not checked against ST 2123 here. \"Should\", not \"shall\"",
+          "requirement": "6: encoders should set Channel Assignment (A.1, UL 04.02.01.01.05, tag 3D.32) to describe channel layout",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST382-26",
+          "quote": "In an MXF essence container, V-sync bursts shall be taken as the reference point for the start of edit units.",
+          "reason": "asdcplib maps PCM only; no SMPTE ST 337 non-PCM data is parsed, so no time stamp, V-sync or user data burst handling exists",
+          "requirement": "8: SMPTE ST 339 time stamps and V-sync bursts in non-PCM AES3 data",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST382-27",
+          "quote": "shall be stored in the AES3 Audio Essence Descriptor :: Block Start Offset",
+          "reason": "No AES3 mapping: the AES3 descriptor (key 01h 47h), Channel Status Mode and related items are absent from MDD.cpp and Metadata.\\*; only the Wave descriptor is written",
+          "requirement": "9, A.2: AES3 Audio Essence Descriptor, channel status and user data, Block Start Offset",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST382-28",
+          "quote": "all applications shall process audio data as though the validity bit were set to zero",
+          "reason": "Wave data carries no V bit; the samples are passed through unchanged and nothing interprets validity",
+          "requirement": "6.1: validity bit treated as zero for packed wave data",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST382-29",
+          "quote": "When audio elements are created that are neither frame wrapped nor clip wrapped, the file shall use KLV Key values that indicate custom wrapping.",
+          "reason": "Only frame wrapping (AS-DCP) and clip wrapping (AS-02) are produced or read; custom wrapping keys (0Bh, 0Ch) and labels (08h-0Bh) never occur",
+          "requirement": "6.4, 6.5.5: custom-wrapped and constant-duration custom-wrapped audio elements",
+          "status": "not applicable",
+          "test": "-"
+        }
+      ],
+      "source": "pdf/SMPTE_ST382-2023.pdf",
+      "title": "Material Exchange Format - Mapping AES3 and Broadcast Wave Audio into the MXF Generic Container"
+    },
+    {
+      "edition": "2011",
+      "file": "ST390.md",
+      "publisher": "SMPTE",
+      "rows": [
+        {
+          "code": "src/AS_DCP_internal.h:772, src/AS_DCP_internal.h:778",
+          "id": "ST390-01",
+          "quote": "There shall be one Top-Level File Package (which references the essence in the single Essence Container).",
+          "reason": "Writer creates one SourcePackage that carries the descriptor; reader never checks the count; no test",
+          "requirement": "Exactly one Top-Level File Package (5, 7.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:794, src/AS_DCP_internal.h:781, src/h__Writer.cpp:164",
+          "id": "ST390-02",
+          "quote": "There shall be only one Essence Track in the Top-Level File Package.",
+          "reason": "Writer adds one essence track; it also adds a timecode track (AS_DCP_internal.h:781, when a timecode rate is given) and, for timed text, a descriptive static track (h\\_\\_Writer.cpp:164); these are not essence tracks. Reader does not check; no test",
+          "requirement": "One essence track in the File Package (5, 7.2, 8.2.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:717, src/AS_DCP_internal.h:720",
+          "id": "ST390-03",
+          "quote": "There shall be exactly one Essence Container and it shall only contain essence from a single instance of an MXF essence mapping.",
+          "reason": "One Essence Container Data set (BodySID 1, IndexSID 129) and one essence element type per file; Reader does not check; no test",
+          "requirement": "One internal Essence Container of a single mapping (5, Table 1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:827, src/MXF.cpp:692",
+          "id": "ST390-04",
+          "quote": "The value of the Primary Package Property of the Preface Set shall be set and shall reference the Top-Level File Package.",
+          "reason": "Writer sets PrimaryPackage to the File Package instance UID; reader parses the optional property (MXF.cpp:665) but never uses or checks it; no test",
+          "requirement": "Preface Primary Package set and referencing the File Package (5, 7.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:370, src/h__Reader.cpp:109",
+          "id": "ST390-05",
+          "quote": "The size of the run-in shall be zero bytes.",
+          "reason": "Header partition pack is written at offset 0 (first RIP entry is 0, h\\_\\_Writer.cpp:295); reader parses at offset 0 with no run-in search and errors if the first RIP offset is not 0; no test",
+          "requirement": "Run-in of zero bytes (5)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:997, src/AS_DCP_internal.h:666, src/h__Writer.cpp:369",
+          "id": "ST390-06",
+          "quote": "The Header Partition shall be closed and complete. Open or incomplete Header Partitions shall not be used.",
+          "reason": "Header is written with the ClosedCompleteHeader key (MXF.cpp:997), first with FooterPartition 0 and the OP1a label, then rewritten at close with the final values. A writer that stops before WriteASDCPFooter leaves a header that claims closed and complete but is not (ST 390 8.2.5 advises an open header in that case). Reader never inspects the partition key; no test",
+          "requirement": "Header Partition closed and complete (5, Table 1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1181, src/MXF.cpp:1203, src/MXF.cpp:1208, src/h__Writer.cpp:361, src/AS_DCP_JP2K.cpp:1277",
+          "id": "ST390-07",
+          "quote": "The essence shall be indexed and a complete (i.e., not sparse) Index Table shall be contained in the Footer Partition.",
+          "reason": "Footer is written with the segments for the whole duration (CBR: one segment, IndexDuration = frames written; VBR: one entry pushed per frame); IndexSID 129 (MXF.cpp:1079); reader loads footer index through m_IndexAccess (h\\_\\_Reader.cpp:152) without checking completeness; no test",
+          "requirement": "Complete Index Table in the Footer Partition, not sparse (5, 8.2.4)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1225, src/MXF.cpp:1226",
+          "id": "ST390-08",
+          "quote": "closed and complete Footer Partition",
+          "reason": "Footer uses MDD_CompleteFooter 06.0e.2b.34.02.05.01.01.0d.01.02.01.01.04.04.00; no test",
+          "requirement": "Footer partition carries the Closed Complete Footer key",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:964, src/MXF.cpp:1181",
+          "id": "ST390-09",
+          "quote": "There shall only be Header Metadata in the Header Partition (there shall be no Header Metadata repetitions).",
+          "reason": "Header metadata is written only by OP1aHeader::WriteToFile (rewritten in place at close); footer and body partitions carry none; no test",
+          "requirement": "Header Metadata only in the Header Partition, no repetitions (5)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:248, src/h__Writer.cpp:262, src/h__Writer.cpp:219",
+          "id": "ST390-10",
+          "quote": "Each Partition shall contain data from no more than one data stream.",
+          "reason": "SMPTE mode: header (metadata only), body (BodySID 1 essence), footer (index, IndexSID 129). Interop mode puts essence in the header partition beside the header metadata (h\\_\\_Writer.cpp:262). Extra generic-stream partitions are added for text-based descriptive metadata (h\\_\\_Writer.cpp:219); no test",
+          "requirement": "Each partition holds one data stream, each stream in one partition (5)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:731, src/AS_DCP_internal.h:751, src/AS_DCP_internal.h:758",
+          "id": "ST390-11",
+          "quote": "There shall be only one Material Package;",
+          "reason": "Writer creates one Material Package with one SourceClip per essence track referencing the File Package; no test",
+          "requirement": "One Material Package; Material Package source clips (5, 7.2, Table 1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:44, src/MDD.cpp:46, src/h__Writer.cpp:352, src/h__Writer.cpp:354, src/h__Writer.cpp:355, src/h__Writer.cpp:253",
+          "id": "ST390-12",
+          "quote": "The Universal Label value to define this Operational Pattern shall be as defined in Table 2.",
+          "reason": "MDD_OPAtom = 06.0e.2b.34.04.01.01.02.0d.01.02.01.10.00.00.00: byte 8 = 02h, byte 13 = 10h, byte 14 = 00h, bytes 15-16 = 00h, as Table 2 and the note require. Written into header partition, Preface, body partition and footer partition at close; no test compares the bytes",
+          "requirement": "Universal Label of OP-Atom (7.3, Table 2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:46, src/AS_DCP_internal.h:751",
+          "id": "ST390-13",
+          "quote": "Each Material Package Essence Track contains a single Source Clip",
+          "reason": "Writer always emits byte 14 = 00h, which is correct for its Material Package (one essence track, one source clip; the timecode track is not an Essence Track). No code derives the byte from the package",
+          "requirement": "Material Package complexity byte 14 matches the package (7.3, Table 3)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Reader.cpp:85, src/h__Reader.cpp:89, src/MXF.cpp:780, src/MXF.cpp:784",
+          "id": "ST390-14",
+          "quote": "Material Package complexity value",
+          "reason": "Readers compare the full 16 bytes with MatchExact, so a valid OP-Atom label with byte 14 = 01h, 02h or 03h is not recognised: LabelSetType stays LS_MXF_UNKNOWN, a warning \"Operational pattern is not OP-Atom\" is logged (h\\_\\_Reader.cpp:100) and the composite dictionary is kept; the file is otherwise still read. No test",
+          "requirement": "Reader recognises every legal OP-Atom label (7.3, Table 3)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:41, src/MDD.cpp:43, src/h__Writer.cpp:262, src/AS_DCP.h:396",
+          "id": "ST390-15",
+          "quote": "Therefore, the value of byte 8 (Registry Version Number) is 2.",
+          "reason": "With LS_MXF_INTEROP (the default) the label is 06.0e.2b.34.04.01.01.01.0d.01.02.01.10.00.00.00 (byte 8 = 01h) and essence sits in the header partition with no body partition. This is the pre-ST 390 MXF Interop form; reader and writer support it deliberately. The SMPTE label set is conformant",
+          "requirement": "Interop label set variant",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:306, src/h__Writer.cpp:307, src/h__Writer.cpp:308, src/h__Writer.cpp:250, src/h__Writer.cpp:357, src/AS_DCP_internal.h:848, src/AS_DCP_internal.h:851",
+          "id": "ST390-16",
+          "quote": "the Essence Container batches shall each contain a single entry.",
+          "reason": "Preface.EssenceContainers has one entry (AS_DCP_internal.h:851, filled before the patch), but the header partition receives a second one, MXFGCGenericEssenceMultipleMappings (06.0e.2b.34.04.01.01.03.0d.01.03.01.02.7f.01.00), pushed at h\\_\\_Writer.cpp:307 (ASDCP_GCMULTI_PATCH, AS_DCP_internal.h:53 always defined); body (h\\_\\_Writer.cpp:250) and footer partition (h\\_\\_Writer.cpp:357) copy that two-entry list. Required by ST 429-3 for DCP, contrary to ST 390 8.1",
+          "requirement": "Essence container batches hold a single entry (8.1)",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:826, src/AS_DCP_internal.h:851, src/h__Writer.cpp:250, src/h__Writer.cpp:357",
+          "id": "ST390-17",
+          "quote": "This value shall be recorded in the Essence Containers property of the Preface Set and all Partition Packs",
+          "reason": "Present in all four places on write (for encrypted files the Preface and partitions hold the encrypted label, the descriptor the plain wrapping label); reader does not check consistency; no test",
+          "requirement": "Essence container UL recorded in the Preface, partition packs and descriptor (8.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:852, src/AS_DCP_internal.h:858",
+          "id": "ST390-18",
+          "quote": "that package shall only contain a single Essence Descriptor which shall not be a Multiple Descriptor.",
+          "reason": "File Package Descriptor points to one m_EssenceDescriptor (plus sub-descriptors, which are allowed); no MultipleDescriptor is built; no test",
+          "requirement": "Single Essence Descriptor, not a Multiple Descriptor (8.2.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:343, src/h__Writer.cpp:343",
+          "id": "ST390-19",
+          "quote": "shall be constant for the duration of the Essence Track.",
+          "reason": "Descriptor is written once in the header before any essence; only ContainerDuration is updated at close; writers cannot change coding parameters mid-file; no test",
+          "requirement": "Descriptor values constant over the track (8.2.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:347, src/h__Writer.cpp:348, src/h__Writer.cpp:364, src/MXF.cpp:150",
+          "id": "ST390-20",
+          "quote": "an OP-Atom file with the value 0 in the Footer Partition property of the Header Partition Pack should contain a Random Index Pack.",
+          "reason": "Writer always writes a RIP and sets a non-zero FooterPartition in the header; no test",
+          "requirement": "Random Index Pack present so the footer can be found (8.2.4)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Writer.cpp:246, src/h__Writer.cpp:257, src/h__Writer.cpp:258, src/h__Writer.cpp:361",
+          "id": "ST390-21",
+          "quote": "Footer Partition: Including the complete Index Table, no Header Metadata.",
+          "reason": "SMPTE mode writes header, one ClosedCompleteBodyPartition, footer, and nothing else except optional generic-stream partitions (allowed as extensions, \"should not\" contain essence); header partition has no essence. Interop mode has no body partition (ST390-15). Reader accepts both; no test",
+          "requirement": "Partitioning: header (no essence), one body partition with the whole container, footer with index, no header metadata (9.1, 9.2)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:649, src/AS_DCP_internal.h:684, src/AS_DCP_internal.h:712, src/AS_DCP_internal.h:717",
+          "id": "ST390-22",
+          "quote": "1 Preface Set, 1 or more Identification Sets, 1 Content Storage Set, and 1 Essence Container Data Set",
+          "reason": "Writer builds Preface, Identification, Content Storage, Essence Container Data, Material and File Package with timecode (when requested) and essence tracks; no test",
+          "requirement": "Minimum header metadata sets (7.3.1)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.cpp:716",
+          "id": "ST390-23",
+          "quote": "All required and Best Effort set properties shall be supported by MXF encoders that comply with this Operational Pattern.",
+          "reason": "Needs a property-by-property comparison against ST 377-1 Annex G, covered by the ST 377-1 audit, not here",
+          "requirement": "Encoders support all required and Best Effort set properties (7.3.1)",
+          "status": "unverified",
+          "test": "-"
+        },
+        {
+          "code": "src/h__Reader.cpp:72, src/h__Reader.cpp:109, src/h__Reader.cpp:116",
+          "id": "ST390-24",
+          "quote": "closed and complete Header Partition",
+          "reason": "Reader checks only that the first RIP entry is at offset 0 and warns if the RIP has fewer than 2 entries or the label is not OP-Atom; it does not verify Closed Complete keys, one File Package, Primary Package, index completeness or single essence track. ST 390 puts those duties on the encoder, so this is a robustness gap, not a violation",
+          "requirement": "Reader validates OP-Atom constraints",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST390-25",
+          "quote": "Lower-Level Source Packages, when present, shall be used to define the historical context of editing.",
+          "reason": "asdcplib never writes Lower-Level Source Packages; they are optional",
+          "requirement": "Lower-Level Source Packages define the editing history (5, 7.2)",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:861, src/h__Writer.cpp:104",
+          "id": "ST390-26",
+          "quote": "Support for Descriptive Metadata is optional but at least one scheme should be included",
+          "reason": "Optional (\"should\"); asdcplib adds crypto and text-based DM schemes only where its application standards require them",
+          "requirement": "Descriptive Metadata and editing support (7.3.1, Table 1)",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_DCP_internal.h:666, src/AS_02_internal.h:186",
+          "id": "ST390-27",
+          "quote": "The Universal Label value to define this Operational Pattern shall be as defined in Table 2.",
+          "reason": "AS-02 (h\\_\\_02_Writer.cpp, AS_02_internal.h) keeps the OP1a label written by InitHeader; ST 390 is not claimed for it",
+          "requirement": "AS-02 track files and OP-Atom",
+          "status": "not applicable",
+          "test": "-"
+        }
+      ],
+      "source": "pdf/SMPTE_ST390-2011.pdf",
+      "title": "SMPTE ST 390:2011 Television - Material Exchange Format (MXF) - Specialized Operational Pattern \"Atom\" (Simple Representation of Single Item)"
+    },
+    {
+      "edition": "2013",
+      "file": "ST428-12.md",
+      "publisher": "SMPTE",
+      "rows": [
+        {
+          "code": "src/MDD.cpp:953",
+          "id": "ST428-12-01",
+          "quote": "Table 2 specifies the structure of the Audio Channel UL.",
+          "reason": "All 15 entries have bytes 1-11 = 06 0E 2B 34 04 01 01 0D 03 02 01 and bytes 13-16 = 00. Untested.",
+          "requirement": "Audio Channel UL has the 16-byte structure of Table 2 (06 0E 2B 34 04 01 01 0D 03 02 01 xx 00 00 00 00)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:953, src/MXF.cpp:1967",
+          "id": "ST428-12-02",
+          "quote": "Intended to drive the Screen Low Frequency Effects loudspeaker",
+          "reason": "Byte 12 = 01, 02, 03, 04 respectively, names \"Left\", \"Right\", \"Center\", \"LFE\", symbols L, R, C, LFE. Untested.",
+          "requirement": "Audio Channel designators 01h-04h: Left, Right, Center, LFE",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:965, src/MXF.cpp:1971",
+          "id": "ST428-12-03",
+          "quote": "Intended to drive the Left Side Surround (see Annex B).",
+          "reason": "Byte 12 = 05 to 0A in table order; names and symbols match Table 1. Untested.",
+          "requirement": "Audio Channel designators 05h-0Ah: Ls, Rs, Lss, Rss, Lrs, Rrs",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:983, src/MXF.cpp:1977",
+          "id": "ST428-12-04",
+          "quote": "Intended to drive the Center Surround loudspeaker (see Annex B).",
+          "reason": "Byte 12 = 0B, 0C, 0D; symbols Lc, Rc, Cs and their names match. Untested.",
+          "requirement": "Audio Channel designators 0Bh-0Dh: Left Center, Right Center, Center Surround",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:992, src/MXF.cpp:1980",
+          "id": "ST428-12-05",
+          "quote": "A dedicated narration channel describing the main picture events",
+          "reason": "Byte 12 = 0E, 0F; names \"Hearing Impaired\" and \"Visually Impaired-Narrative\" match. Untested.",
+          "requirement": "Audio Channel designators 0Eh and 0Fh: Hearing Impaired (HI), Visually Impaired-Narrative (VIN)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:998",
+          "id": "ST428-12-06",
+          "quote": "Table 4 specifies the structure of the Soundfield Group UL.",
+          "reason": "Entries have bytes 1-11 = 06 0E 2B 34 04 01 01 0D 03 02 02 and bytes 13-16 = 00. Untested.",
+          "requirement": "Soundfield Group UL has the 16-byte structure of Table 4 (essence facet 02h, byte 12 = group designator)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:998, src/MXF.cpp:1982",
+          "id": "ST428-12-07",
+          "quote": "Collection of one or more Audio Channels meant to be played out simultaneously through a given Soundfield Configuration.",
+          "reason": "Byte 12 = 01 to 05 for 51, 71, SDS, 61, M; names \"5.1\", \"7.1DS\", \"7.1SDS\", \"6.1\", \"1.0 Monaural\" match Table 3. Untested.",
+          "requirement": "Soundfield Group designators 01h-05h: 5.1, 7.1DS, 7.1SDS, 6.1, 1.0 Monaural",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1967",
+          "id": "ST428-12-08",
+          "quote": "A Symbol shall consist of a minimum of 1 and a maximum of 6 ASCII characters",
+          "reason": "All 20 standard symbols are 1 to 3 characters, alphanumeric, with no case-only duplicates. The map is case-insensitive (ci_comp), so a user symbol differing only in case could not be added; none is.",
+          "requirement": "Symbol: 1 to 6 ASCII characters from 0-9, A-Z, a-z; unique, no case-variant duplicates (5.4)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1796, src/MXF.cpp:1835, src/MXF.cpp:1885, src/MXF.cpp:1953",
+          "id": "ST428-12-09",
+          "quote": "Implementations shall encode the Symbol exactly as specified in this specification; i.e., using the exact sequence of mixed-case alphanumeric characters.",
+          "reason": "The key stored in the map (i->first) is written, not the user's spelling, so \"ls\" is encoded as \"Ls\". The MCA Tag Symbol is \"ch\"/\"sg\" plus the symbol (\"chLs\", \"sg51\"), not the bare Symbol. ST 428-12 does not define the tag symbol format; the prefix comes from ST 377-4/ST 2067-8 practice.",
+          "requirement": "Symbols encoded exactly as specified, mixed case (5.4)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.h:489, src/MXF.h:506",
+          "id": "ST428-12-10",
+          "quote": "Implementations should use case-sensitive comparisons when decoding Symbols, but may use caseinsensitive comparisons.",
+          "reason": "Case-insensitive lookup (ci_comp), which the standard permits. Untested.",
+          "requirement": "Symbols compared case-sensitively when decoding (should), case-insensitive allowed (may)",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1730",
+          "id": "ST428-12-11",
+          "quote": "Each Soundfield Group consists of a collection of one or more Audio Channels meant to be played out simultaneously",
+          "reason": "decode_mca_string accepts any channel list inside any group, so \"51(L,R)\" or \"M(L,R,C)\" is labelled as 5.1 or mono without error. The channel set of each group is not checked against Table 3.",
+          "requirement": "Soundfield Group made of the channels listed in Table 3",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MXF.cpp:1696, src/MXF.cpp:1780, src/MXF.cpp:1869, src/MXF.cpp:1937",
+          "id": "ST428-12-12",
+          "quote": "The UL parameter is a [SMPTE ST 400] Universal Label (UL) unique to the associated Audio Channel or Soundfield Group.",
+          "reason": "The standard states only uniqueness of each UL, which holds. Usage defect, counted as not met under ST377-4-14: the role of a label is decided from byte 11 (facet). A group symbol is rejected in channel position except as the last item before ')' (MXF.cpp:1819-1825 has no ul_is_an_mca_channel test), so \"51(L,R,C,LFE,Ls,51)\" writes a Soundfield Group UL into an AudioChannelLabelSubDescriptor.",
+          "requirement": "A UL names one Audio Channel or Soundfield Group only; channel ULs are used as channels and group ULs as groups",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:1609, src/MDD.cpp:1630, src/MDD.cpp:1805, src/MXF.cpp:1987",
+          "id": "ST428-12-13",
+          "quote": "Table 1 lists common D-Cinema Audio Channels.",
+          "reason": "ST 428-12 defines only channel 01h-0Fh and group 01h-05h; the extra ULs (designator 10h under the 428-12 structure, others under ST 377-42 and SLVS keys) cannot be checked from this document. Needs the SMPTE labels registry. Related defect outside this standard: MDD.cpp:1819 names the Rtrs UL (04 08) \"DCAudioChannel_Ltrs\", a duplicate of line 1816, while MDD.h:624 expects MDD_DCAudioChannel_Rtrs.",
+          "requirement": "Labels outside Tables 1 and 3 (designator 10h FSK sync, 5.1.4 and top-surround labels, SLVS, IMF labels)",
+          "status": "unverified",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST428-12-14",
+          "quote": "Annex B depicts these Soundfield Configurations.",
+          "reason": "Informative description of loudspeaker placement; no software requirement.",
+          "requirement": "Loudspeaker positions and soundfield diagrams (Annex B, C)",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST428-12-15",
+          "quote": "It is recommended that specifications defining Audio Channels and Soundfield Groups for use in D-Cinema:",
+          "reason": "Informative guidance for authors of other specifications; asdcplib defines none.",
+          "requirement": "Naming guidelines for new channels and groups (Annex D)",
+          "status": "not applicable",
+          "test": "-"
+        }
+      ],
+      "source": "pdf/SMPTE_ST428-12-2013.pdf",
+      "title": "D-Cinema Distribution Master Common Audio Channels and Soundfield Groups"
+    },
+    {
+      "edition": "2026",
+      "file": "ST2067-201.md",
+      "publisher": "SMPTE",
+      "rows": [
+        {
+          "code": "src/AS_DCP_internal.h:654, src/AS_02_IAB.cpp:205, src/as-02-wrap-iab.cpp:374",
+          "id": "ST2067-201-01",
+          "quote": "shall be present and contain a single instance of the Universal Label (UL)",
+          "reason": "as-02-wrap-iab passes exactly one UL, the Table 1 one. The library API takes a caller vector and does not force or check it; an empty vector writes no element. The test passes the UL but never reads it back.",
+          "requirement": "The Preface carries ConformsToSpecifications with the IMF IAB Track File Level 0 UL (5.2, Annex B).",
+          "status": "partly met",
+          "test": "src/as-02-iab-readframe-test.cpp::OpenWrite"
+        },
+        {
+          "code": "src/MDD.cpp:1648",
+          "id": "ST2067-201-02",
+          "quote": "urn:smpte:ul:060E2B34.0401010D.01010201.02000000",
+          "reason": "Bytes verified identical. No test compares the value.",
+          "requirement": "Table 1 label IMF_IABTrackFileLevel0 has the specified value.",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:188",
+          "id": "ST2067-201-03",
+          "quote": "contains a single Immersive Audio Bitstream as specified in SMPTE ST 2098-2:2022.",
+          "reason": "The writer creates one track and one clip element, so one bitstream per file. Frame bytes are not parsed, so the content being an IAB is not checked.",
+          "requirement": "The essence container holds a single IAB (5.3).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:210, src/AS_DCP_internal.h:761",
+          "id": "ST2067-201-04",
+          "quote": "It shall be a Sound Essence Track.",
+          "reason": "The data definition passed is MDD_SoundDataDef for the source clip and sequence; no test checks the written value.",
+          "requirement": "The essence track is a Sound Essence Track (5.4).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:150, src/AS_02_IAB.cpp:211, src/AS_02_internal.h:179",
+          "id": "ST2067-201-05",
+          "quote": "shall be equal to the Sample Rate Property of the IAB Essence Descriptor",
+          "reason": "The same edit_rate argument feeds the descriptor SampleRate and the track; no test compares them.",
+          "requirement": "Track Edit Rate equals the descriptor Sample Rate (5.4).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:261",
+          "id": "ST2067-201-06",
+          "quote": "an Edit Unit shall correspond to a single complete frame of the Immersive Audio Bitstream",
+          "reason": "One WriteFrame call makes one index entry, so one buffer is one edit unit; whether the buffer is exactly one complete frame is not checked. as-02-wrap-iab feeds one file per frame.",
+          "requirement": "One edit unit is one complete IA frame (5.4).",
+          "status": "partly met",
+          "test": "src/as-02-iab-readframe-test.cpp::make_frame"
+        },
+        {
+          "code": "src/MDD.cpp:1657, src/AS_02_IAB.cpp:188",
+          "id": "ST2067-201-07",
+          "quote": "urn:smpte:ul:060E2B34.01020101.0D010301.16cc0Dnn",
+          "reason": "Base key verified; bytes 13 (cc) and 15 (nn) are set to 1 by the writer. The reader never checks the key, it seeks by index. No test checks the key.",
+          "requirement": "Essence element key is the Table 2 value with count 1 and track number 1 (5.5).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:227, src/AS_02_IAB.cpp:340",
+          "id": "ST2067-201-08",
+          "quote": "The Immersive Audio Bitstream shall be contained in a single Sound Element",
+          "reason": "One KLV with an 8-byte BER length reserved at open and patched at Finalize. The round-trip test reads frames through the index only, so it does not prove that the written KLV length is right.",
+          "requirement": "The bitstream is clip-wrapped in a single sound element (5.5).",
+          "status": "partly met",
+          "test": "src/as-02-iab-readframe-test.cpp::ReadFrame"
+        },
+        {
+          "code": "-",
+          "id": "ST2067-201-09",
+          "quote": "The bit depth of the Immersive Audio Bitstream shall be 24 bits.",
+          "reason": "Constraints on the IAB content. asdcplib never parses frames, so it neither enforces nor checks them. Conformance depends on the input.",
+          "requirement": "Bitstream constraints: BitDepth, FrameRate, SampleRate constant; 24 bit; PCM only; bed and object definition rules; no BedRemap; no conditional elements (5.6.1 to 5.6.3.5).",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:217, src/h__02_Writer.cpp:109, src/h__02_Writer.cpp:162, src/h__02_Writer.cpp:180",
+          "id": "ST2067-201-10",
+          "quote": "the Index Edit Rate shall be equal to the Edit Rate of the MXF Essence Track",
+          "reason": "SetEditRate gets the same edit_rate as the track; no test reads IndexEditRate back.",
+          "requirement": "Index Edit Rate equals the track Edit Rate (5.7.1).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:76, src/AS_02_IAB.cpp:245, src/AS_02_IAB.cpp:279, src/h__02_Reader.cpp:378",
+          "id": "ST2067-201-11",
+          "quote": "Each Index Entry value shall mark the start of an Edit Unit of stored Essence, including the Key and Length (KL)",
+          "reason": "First offset is 24 (16-byte key plus 8-byte length), the spec example logic with a 24-byte KL. The test round-trips through asdcplib's own reader only; the value 24 is not an independent expected value.",
+          "requirement": "Index entry Stream Offset counts the KL at the start of the clip (5.7.2).",
+          "status": "partly met",
+          "test": "src/as-02-iab-readframe-test.cpp::ReadFrame"
+        },
+        {
+          "code": "src/Metadata.cpp:5220, src/Metadata.h:1303, src/MDD.cpp:1642",
+          "id": "ST2067-201-12",
+          "quote": "urn:smpte:ul:060E2B34.027F0101.0D010101.01017B00",
+          "reason": "Key verified (byte 6 is 0x53 in the code, as the standard note requires for real files). The test only proves the descriptor is found again by the same key.",
+          "requirement": "The IAB Essence Descriptor is a Generic Sound Essence Descriptor subclass with the Table 4 key (5.8.1).",
+          "status": "partly met",
+          "test": "src/as-02-iab-readframe-test.cpp::OpenRead"
+        },
+        {
+          "code": "src/Metadata.cpp:5242, src/Metadata.cpp:5255, src/MDD.cpp:1837, src/AS_02_IAB.cpp:155",
+          "id": "ST2067-201-13",
+          "quote": "the Max Object Count shall indicate the maximum number of IAB Object Definitions in any given IAFrame",
+          "reason": "UL and type verified. The value is whatever the caller passes, not derived from the stream. Minor: as-02-wrap-iab reads -m with atoi into ui32_t (line 298) and OpenWrite takes ui16_t, so a value above 65535 is silently truncated.",
+          "requirement": "IABMaxObjectCount: UInt16, optional, UL as in Table 3, value is the maximum object count (5.8.2).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:147, src/AS_DCP_internal.h:826",
+          "id": "ST2067-201-14",
+          "quote": "A single IAB Essence Descriptor, as specified in 5.8, shall be associated with the Essence Track.",
+          "reason": "Writer creates exactly one. Reader takes the first descriptor found and does not check for more.",
+          "requirement": "A single IAB Essence Descriptor is associated with the essence track (5.9).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:150, src/as-02-wrap-iab.cpp:285",
+          "id": "ST2067-201-15",
+          "quote": "shall be set to a value corresponding to the frame rate represented by the code value of the first instance of FrameRate",
+          "reason": "The rate comes from the -r option (default 24/1) and is never compared with the FrameRate in the bitstream (ST 2098-2 10.2.4), so a wrong -r gives a wrong descriptor and track rate without any error.",
+          "requirement": "Descriptor SampleRate equals the frame rate coded in the first FrameRate of the bitstream (5.9).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:1651, src/AS_02_IAB.cpp:207, src/AS_DCP_internal.h:826, src/AS_DCP_internal.h:848",
+          "id": "ST2067-201-16",
+          "quote": "urn:smpte:ul:060E2B34.0401010D.0D010301.021D0101",
+          "reason": "Label verified; written to the descriptor EssenceContainer and the Preface and partition EssenceContainers batch. No test checks it.",
+          "requirement": "Essence Container Label is the Table 5 label, in the descriptor and the Preface (5.9).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:151, src/as-02-wrap-iab.cpp:434",
+          "id": "ST2067-201-17",
+          "quote": "shall be present and shall be set to a value corresponding to the sampling frequency of the audio sample data",
+          "reason": "as-02-wrap-iab passes the constant ASDCP::SampleRate_48k and never reads the stream, so a 96 kHz IAB (SampleRate code 0x1) gets AudioSamplingRate 48000 in its descriptor. The library API accepts any rate from the caller but does not derive or verify it.",
+          "requirement": "Audio Sampling Rate is present and equals the sample rate coded in the first SampleRate of the bitstream (5.9).",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:147, src/Metadata.h:393",
+          "id": "ST2067-201-18",
+          "quote": "The Codec item of the IAB Essence Descriptor, as inherited from File Descriptor, shall not be present.",
+          "reason": "The writer never sets Codec (optional_property, empty). Not tested; the reader does not check it.",
+          "requirement": "The Codec item is not present (5.9).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:1660, src/AS_02_IAB.cpp:153",
+          "id": "ST2067-201-19",
+          "quote": "urn:smpte:ul:060E2B34.04010105.0E090604.00000000",
+          "reason": "Label verified, set by the writer. No test checks the value; the reader ignores it.",
+          "requirement": "Sound Essence Coding is the Table 6 UL (5.9).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:152",
+          "id": "ST2067-201-20",
+          "quote": "The Locked/Unlocked item of the IAB Essence Descriptor shall be ignored.",
+          "reason": "The writer sets ChannelCount to 0, leaves AudioRefLevel and DialNorm empty and Locked at its default; the reader never uses them. Writing is harmless, so ignoring holds; no test.",
+          "requirement": "Locked/Unlocked, Audio Ref Level, ChannelCount and Dial Norm are ignored (5.9).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:147, src/Metadata.h:419",
+          "id": "ST2067-201-21",
+          "quote": "the Electro-Spatial Formulation item of the IAB Essence Descriptor shall be set to a value of 15",
+          "reason": "The writer never sets it, so the condition never arises. A caller cannot set it through the API either (the descriptor is built inside OpenWrite). No test.",
+          "requirement": "If present, Electro-Spatial Formulation is 15 (5.9).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:154",
+          "id": "ST2067-201-22",
+          "quote": "shall be set to a value corresponding to the bit depth of the audio sample data",
+          "reason": "Hard-coded to 24, which is correct for any conforming IAB (5.6.2 forces 24 bits) but never compared with the stream, so a 16-bit IAB would be mislabelled.",
+          "requirement": "Quantization Bits equals the bit depth coded in the first BitDepth of the bitstream, which is 24 (5.9, 5.6.2).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.h:424, src/AS_02_IAB.cpp:147",
+          "id": "ST2067-201-23",
+          "quote": "Reference Audio Alignment Level item in the IAB Essence Descriptor",
+          "reason": "Recommendation only (should). The fields exist in GenericSoundEssenceDescriptor but neither OpenWrite nor as-02-wrap-iab sets or exposes them.",
+          "requirement": "Reference Image Edit Rate and Reference Audio Alignment Level should be present (5.9).",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:163, src/AS_02_IAB.cpp:461",
+          "id": "ST2067-201-24",
+          "quote": "An IAB Track File shall contain exactly one instance of an IAB Soundfield Label SubDescriptor",
+          "reason": "Writer adds exactly one. Reader fails if none is found but does not detect two or more.",
+          "requirement": "Exactly one IAB Soundfield Label SubDescriptor (5.10.2).",
+          "status": "partly met",
+          "test": "src/as-02-iab-readframe-test.cpp::OpenRead"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:175, src/as-02-wrap-iab.cpp:384",
+          "id": "ST2067-201-25",
+          "quote": "should contain one instance of an IAB Channel SubDescriptor",
+          "reason": "Supported, one per -c option, but optional and not generated from the bitstream; with no -c the file has none. Recommendation only (should).",
+          "requirement": "An IAB Channel SubDescriptor should exist for each channel of each bed (5.10.2).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:163",
+          "id": "ST2067-201-26",
+          "quote": "shall not contain instances of AudioChannelLabelSubDescriptor, SoundfieldGroupLabelSubDescriptor, or GroupOfSoundfieldGroupsLabelSubDescriptor",
+          "reason": "The writer adds only the two IAB subdescriptor kinds. The reader does not reject a file that has the forbidden kinds.",
+          "requirement": "No AudioChannelLabel, SoundfieldGroupLabel or GroupOfSoundfieldGroupsLabel SubDescriptors (5.10.2).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:166",
+          "id": "ST2067-201-27",
+          "quote": "Shall be present.",
+          "reason": "Always written as \"IAB\" (overwrites a caller value). No test.",
+          "requirement": "MCA Tag Name is present (Table 7).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/as-02-wrap-iab.cpp:399, src/MXF.h:250, src/Metadata.cpp:3823",
+          "id": "ST2067-201-28",
+          "quote": "It shall be absent if and only if the IAB soundfield",
+          "reason": "as-02-wrap-iab assigns the -g string unconditionally; optional_property::operator= sets has_value, so with no -g an empty RFC5646SpokenLanguage is written instead of omitting the item. With -g the value is not validated against RFC 5646 either.",
+          "requirement": "RFC 5646 Spoken Language is present only if the soundfield has a primary spoken language (Table 7).",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.h:935, src/as-02-wrap-iab.cpp:399",
+          "id": "ST2067-201-29",
+          "quote": "MCA Title",
+          "reason": "Recommendation only (should). as-02-wrap-iab has no option for them and OpenWrite copies the caller's subdescriptor, so files from the tool never carry them; the library can carry them if the caller sets them.",
+          "requirement": "MCA Title and MCA Title Version should be present (Table 7).",
+          "status": "not met",
+          "test": "-"
+        },
+        {
+          "code": "src/as-02-wrap-iab.cpp:127, src/as-02-wrap-iab.cpp:401",
+          "id": "ST2067-201-30",
+          "quote": "If present, MCA Content shall be set according to",
+          "reason": "Written from -C and -u as free text; the values are not checked against the ST 377-41 vocabularies.",
+          "requirement": "If present, MCA Content and MCA Use Class follow ST 377-41 (Table 7).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:1654, src/AS_02_IAB.cpp:166",
+          "id": "ST2067-201-31",
+          "quote": "urn:smpte:ul:060E2B34.0401010D.03020221.00000000",
+          "reason": "UL verified. Writer sets MCATagSymbol, MCATagName and MCALabelDictionaryID, overwriting caller values. No test.",
+          "requirement": "Label Dictionary ID is the IAB Soundfield UL and tag symbol and name are IAB (5.10.4, Tables 8 and 9).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:163, src/Metadata.cpp:3822",
+          "id": "ST2067-201-32",
+          "quote": "MCA Channel ID shall not be present in the IAB Soundfield Label SubDescriptor.",
+          "reason": "The writer copies the caller's subdescriptor and does not clear MCAChannelID; as-02-wrap-iab never sets it.",
+          "requirement": "MCA Channel ID is not present in the IAB Soundfield Label SubDescriptor (Annex C.2).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:1645, src/Metadata.cpp:5310, src/Metadata.h:1328",
+          "id": "ST2067-201-33",
+          "quote": "urn:smpte:ul:060E2B34.027F0101.0D010101.01017C00",
+          "reason": "Key verified. MCALinkID is generated at write (AS_02_IAB.cpp:169). No test checks the key.",
+          "requirement": "IAB Soundfield Label SubDescriptor key (Table C.2), concrete subclass of MCALabelSubDescriptor with no items of its own.",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/MDD.cpp:1585, src/MXF.cpp:678, src/MXF.cpp:702",
+          "id": "ST2067-201-34",
+          "quote": "urn:smpte:ul:060E2B34.0101010E.01020210.02040000",
+          "reason": "UL verified; read and written as a Batch of UL. The test writes it, never reads it back.",
+          "requirement": "ConformsToSpecifications is an optional Preface batch of ULs with the Table B.1 UL.",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST2067-201-35",
+          "quote": "The MXF-GC Immersive Audio label shall be defined as specified in",
+          "reason": "Register node labels (021D0000, 021D0100). asdcplib has no dictionary entries for them and no code needs them; the leaf label under them is used (ST2067-201-16).",
+          "requirement": "MXF-GC Immersive Audio and MXF-GC IAB Audio node labels (Annex D).",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "src/Metadata.cpp:5389, src/Metadata.h:1351, src/MDD.cpp:1822",
+          "id": "ST2067-201-36",
+          "quote": "urn:smpte:ul:060e2b34.027f0101.0d010101.01018115",
+          "reason": "Key and the four item ULs verified; types and required/optional split match. The class derives from InterchangeObject, as asdcplib's other subdescriptors do. The test never writes this subdescriptor.",
+          "requirement": "IAB Channel SubDescriptor key and items: BedMetaID UInt32, ChannelID UInt32, AudioDescription UInt8 (required), AudioDescriptionText optional (Annex E, Tables E.1 and E.2).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/as-02-wrap-iab.cpp:152, src/AS_02_IAB.cpp:176",
+          "id": "ST2067-201-37",
+          "quote": "It is present if the most significant bit of AudioDescription is set.",
+          "reason": "as-02-wrap-iab enforces both directions (stricter than the standard). The library writer does not check, so API callers can omit or add the text freely.",
+          "requirement": "AudioDescriptionText is present when the most significant bit of AudioDescription is set (E.2.5).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/as-02-wrap-iab.cpp:182, src/as-02-wrap-iab.cpp:386",
+          "id": "ST2067-201-38",
+          "quote": "Its value is derived from, and is equal to, the value of the corresponding MetaID item",
+          "reason": "Values come from the -c option only; asdcplib cannot compare them with the BedDefinition in the stream, and the tool does not warn. Also checks uniqueness of (BedMetaID, ChannelID), not required by this standard.",
+          "requirement": "Channel SubDescriptor values equal the corresponding MetaID, ChannelID, AudioDescription and text in the IAB (E.2.2 to E.2.5).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:445",
+          "id": "ST2067-201-39",
+          "quote": "An IAB Track File shall utilize the MCA Label framework",
+          "reason": "OpenRead requires an IABEssenceDescriptor, an IABSoundfieldLabelSubDescriptor and at least one Track. It does not check ConformsToSpecifications, the container label, the coding label, the edit-rate match, or the element key.",
+          "requirement": "Reader recognises an IAB track file (5.2, 5.8, 5.10).",
+          "status": "partly met",
+          "test": "src/as-02-iab-readframe-test.cpp::OpenRead"
+        },
+        {
+          "code": "-",
+          "id": "ST2067-201-40",
+          "quote": "A Composition, as defined in SMPTE ST 2067-3:2020, shall contain zero or more IAB Virtual Tracks.",
+          "reason": "CPL level; asdcplib handles track files only.",
+          "requirement": "Composition rules: IAB Virtual Track, IABSequence, Resource edit rate, homogeneous essence (Clause 6).",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "src/as-02-unwrap.cpp:1028, src/AS_02_IAB.cpp:514",
+          "id": "ST2067-201-41",
+          "quote": "an Edit Unit shall correspond to a single complete frame of the Immersive Audio Bitstream",
+          "reason": "One .iab file per frame. Defect: line 1060 overwrites last_frame with ContainerDuration after lines 1028-1056 chose a fallback (index duration or SourceClip duration), so a file whose descriptor has no ContainerDuration passes the checks and then unwraps zero frames. Line 1028 also calls get() on an optional that may be empty.",
+          "requirement": "Unwrapping returns every edit unit as one IA frame.",
+          "status": "partly met",
+          "test": "-"
+        }
+      ],
+      "source": "pdf/SMPTE_ST2067-201-2026.pdf",
+      "title": "Interoperable Master Format — Immersive Audio Bitstream Level 0 Plug-in"
+    },
+    {
+      "edition": "2022",
+      "file": "ST2098-2.md",
+      "publisher": "SMPTE",
+      "rows": [
+        {
+          "code": "src/AS_02_IAB.cpp:577",
+          "id": "ST2098-2-01",
+          "quote": "Each IABitstream frame consists of two tag-length-value wrapped segments: a preamble segment and an IAFrame segment",
+          "reason": "-",
+          "requirement": "The bitstream is a sequence of IABitstream frames, each a preamble TLV segment followed by an IAFrame TLV segment (Clause 7, Table 2).",
+          "status": "met",
+          "test": "src/as-02-iab-readframe-test.cpp::make_frame"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:579, src/AS_02_IAB.cpp:595, src/AS_02_IAB.cpp:640",
+          "id": "ST2098-2-02",
+          "quote": "most-significant-bit-first for fields that represent numeric data (e.g., PreambleLength)",
+          "reason": "-",
+          "requirement": "Tag is 8 bits and length is 32 bits, most significant bit first (5.1, 8.1.2, 8.1.5); the reader decodes both lengths big-endian.",
+          "status": "met",
+          "test": "src/as-02-iab-readframe-test.cpp::make_frame"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:588",
+          "id": "ST2098-2-03",
+          "quote": "The PreambleTag value shall be equal to 0x01.",
+          "reason": "ReadFrame reads the tag byte (frame.Data()[0]) but never compares it with 0x01; a bad tag is read and returned as if valid. WriteFrame does not inspect the bytes at all, so the writer cannot produce a wrong tag but also cannot prevent one.",
+          "requirement": "PreambleTag equals 0x01 (8.1.1).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:610",
+          "id": "ST2098-2-04",
+          "quote": "The PreambleLength field may have a value of 0.",
+          "reason": "Test frame 3 is built with make_frame(3, 0, 7), a zero-length preamble.",
+          "requirement": "PreambleLength may be 0 (8.1.2).",
+          "status": "met",
+          "test": "src/as-02-iab-readframe-test.cpp::make_frame"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:612, src/AS_02_IAB.cpp:285",
+          "id": "ST2098-2-05",
+          "quote": "The PreambleValue field shall be comprised of an integer number of payload bytes.",
+          "reason": "The test compares every returned byte, preamble included, with what was written (memcmp).",
+          "requirement": "PreambleValue is an integer number of payload bytes whose content is out of scope (8.1.3): carried through unchanged.",
+          "status": "met",
+          "test": "src/as-02-iab-readframe-test.cpp::make_frame"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:633",
+          "id": "ST2098-2-06",
+          "quote": "The IAFrameTag value shall be 0x02.",
+          "reason": "The tag byte is read into the buffer but never compared with 0x02. Same reasoning as ST2098-2-03.",
+          "requirement": "IAFrameTag equals 0x02 (8.1.4).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:640, src/AS_02_IAB.cpp:601, src/AS_02_IAB.cpp:647",
+          "id": "ST2098-2-07",
+          "quote": "The IAFrameLength field shall indicate the size, in bytes, of the IAFrame.",
+          "reason": "Fork fix: lengths that would wrap ui32_t return RESULT_FORMAT; test covers exactly 0xffffffff and one above, for both lengths, with the Frame and FrameBuffer overloads.",
+          "requirement": "IAFrameLength gives the IAFrame size in bytes; the reader reads exactly that many bytes and rejects sizes that overflow the 32-bit frame size (8.1.5).",
+          "status": "met",
+          "test": "src/as-02-iab-readframe-test.cpp::ReadFrame"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:654",
+          "id": "ST2098-2-08",
+          "quote": "Each IABitstream frame consists of two tag-length-value wrapped segments",
+          "reason": "frame.Size() is set only inside the frameLen > 0 branch, so an IAFrameLength of 0 returns the Size left by the previous call (or 0) instead of 10 + PreambleLength. Edge case: a real IAFrame is never empty.",
+          "requirement": "The size returned for a frame covers preamble TLV plus IAFrame TLV, as read from the stream (7, 8.1).",
+          "status": "partly met",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:261, src/AS_02_IAB.cpp:675",
+          "id": "ST2098-2-09",
+          "quote": "Successive frames shall correspond to adjoining, non-overlapping audio segments.",
+          "reason": "One WriteFrame call writes one index entry and the caller's bytes verbatim; asdcplib does not check that the buffer is exactly one frame (preamble + IAFrame, no trailing bytes) nor that frames are contiguous in time.",
+          "requirement": "One IABitstream frame per MXF edit unit; frames are stored and returned as complete units (Clause 7, with ST 2067-201 5.4).",
+          "status": "partly met",
+          "test": "src/as-02-iab-readframe-test.cpp::make_frame"
+        },
+        {
+          "code": "-",
+          "id": "ST2098-2-10",
+          "quote": "Bitstreams complying with this specification shall have a value of 1 for the Version.",
+          "reason": "Field is inside the IAFrame; asdcplib never parses IAFrame contents.",
+          "requirement": "Version equals 1 (10.2.1).",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "src/AS_02_IAB.cpp:150",
+          "id": "ST2098-2-11",
+          "quote": "All audio, channels and objects, shall be coded using the same sampling rate.",
+          "reason": "Not read from the bitstream. The descriptor values that ST 2067-201 requires to be derived from them are audited in ST2067-201-15, -17 and -22 (as-02-wrap-iab hard-codes 48 kHz and 24 bits).",
+          "requirement": "SampleRate, BitDepth, FrameRate codes (10.2.2 to 10.2.4); all audio uses one sampling rate and bit depth.",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST2098-2-12",
+          "quote": "-",
+          "reason": "Decoder or encoder semantics; asdcplib never parses inside the IAFrame. ST 2067-201 Annex E asks for BedDefinition metadata to be copied into IAB Channel SubDescriptors; asdcplib takes those values from the command line (ST2067-201-38).",
+          "requirement": "IAFrame syntax: IAFrame, BedDefinition, BedRemap, ObjectDefinition, zone definitions, AuthoringToolInfo, UserData (Clause 9, 10.1, 10.3 to 10.6, 10.9, 10.10).",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST2098-2-13",
+          "quote": "-",
+          "reason": "Essence decoding; asdcplib does not touch the audio payload.",
+          "requirement": "AudioDataPCM and AudioDataDLC sample coding (9.6, 9.7, 10.7, 10.8).",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST2098-2-14",
+          "quote": "-",
+          "reason": "Used only inside the IAFrame.",
+          "requirement": "Plex, UseCase, relative distance and amplitude gain coding (5.2 to 5.5).",
+          "status": "not applicable",
+          "test": "-"
+        },
+        {
+          "code": "-",
+          "id": "ST2098-2-15",
+          "quote": "-",
+          "reason": "asdcplib is a wrapper, not an IAB encoder or renderer.",
+          "requirement": "Conformance of the IAB generator or renderer (Clause 2, Clause 11 and later).",
+          "status": "not applicable",
+          "test": "-"
+        }
+      ],
+      "source": "pdf/SMPTE_ST2098-2-2022.pdf",
+      "title": "Immersive Audio Bitstream Specification"
+    }
+  ]
+}
