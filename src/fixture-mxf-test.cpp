@@ -33,8 +33,10 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   ST 379-1 Table 2 (essence element key bytes 1-12), ST 382 Table 1 and 6.5.5-6.5.6
   (wave element key, 4-byte BER length, element value), ST 381-1 6.1 (MPEG picture
   element key). With AS-02, the WAV fixture is also clip-wrapped and checked against
-  ST 382 6.5.5-6.5.6 (8-byte BER length, one element holding all the wave data). The fixture folder is $TEST_FILES (make check sets ../tests); the MXF
-  files are written to the current directory and removed.
+  ST 382 6.5.5-6.5.6 (8-byte BER length, one element holding all the wave data). The
+  fixture folder is $TEST_FILES (make check sets ../tests); the MXF files are written
+  to the current directory and removed. The parsers are also checked for ReadFrame
+  straight after OpenRead and for a second pass after Reset().
 */
 
 #include <AS_DCP.h>
@@ -141,6 +143,58 @@ is_gc_element_key(const ui8_t* key)
   return true;
 }
 
+// Reads an MXF file and keeps the generic container essence elements of one item type
+// (byte 13: 15h picture, 16h sound). Fails if the file does not split into KLV packets.
+static bool
+gc_elements(const std::string& path, ui8_t item_type, std::vector<ui8_t>& mxf, std::vector<MXFPacket>& elements)
+{
+  std::vector<MXFPacket> packets;
+  if ( ! read_file(path, mxf) || ! split_klv(mxf, packets) )
+    return false;
+
+  elements.clear();
+  for ( size_t i = 0; i < packets.size(); ++i )
+    {
+      const ui8_t* key = &mxf[packets[i].key_at];
+      if ( is_gc_element_key(key) && key[12] == item_type )
+	elements.push_back(packets[i]);
+    }
+  return true;
+}
+
+// ST 379-1 7.1: one element per item (byte 14 = 01h), the expected element type (byte 15),
+// and an element number (byte 16) below 80h that stays the same through the container
+static bool
+element_keys_ok(const std::vector<ui8_t>& mxf, const std::vector<MXFPacket>& elements, ui8_t element_type)
+{
+  for ( size_t i = 0; i < elements.size(); ++i )
+    {
+      const ui8_t* key = &mxf[elements[i].key_at];
+      if ( key[13] != 0x01 || key[14] != element_type || key[15] >= 0x80 || key[15] != mxf[elements[0].key_at + 15] )
+	return false;
+    }
+  return ! elements.empty();
+}
+
+// true if every element has a BER long form length of the given size (83h: 4 bytes, 87h: 8)
+static bool
+element_lengths_ok(const std::vector<ui8_t>& mxf, const std::vector<MXFPacket>& elements, size_t length_size)
+{
+  for ( size_t i = 0; i < elements.size(); ++i )
+    if ( elements[i].length_size != length_size || mxf[elements[i].key_at + 16] != 0x80 + length_size - 1 )
+      return false;
+  return ! elements.empty();
+}
+
+static std::vector<ui8_t>
+element_values(const std::vector<ui8_t>& mxf, const std::vector<MXFPacket>& elements)
+{
+  std::vector<ui8_t> joined;
+  for ( size_t i = 0; i < elements.size(); ++i )
+    joined.insert(joined.end(), mxf.begin() + elements[i].value_at, mxf.begin() + elements[i].value_at + (size_t)elements[i].length);
+  return joined;
+}
+
 static std::string
 fixture_dir()
 {
@@ -148,29 +202,62 @@ fixture_dir()
   return dir ? dir : "../tests";
 }
 
-// Finds the "data" chunk of a RIFF/WAVE file and the fmt block align; parsed here, not by asdcplib
-static bool
-wav_data(const std::vector<ui8_t>& wav, size_t& data_at, size_t& data_len, ui32_t& block_align)
+static WriterInfo
+smpte_info()
 {
-  if ( wav.size() < 12 || memcmp(&wav[0], "RIFF", 4) != 0 || memcmp(&wav[8], "WAVE", 4) != 0 )
+  WriterInfo info;
+  info.LabelSetType = LS_MXF_SMPTE;
+  Kumu::GenRandomUUID(info.AssetUUID);
+  return info;
+}
+
+// The WAV fixture, parsed here from the RIFF layout, not by asdcplib
+struct WavFixture
+{
+  std::vector<ui8_t> data;
+  ui32_t sample_rate;
+  ui32_t block_align;
+  WavFixture() : sample_rate(0), block_align(0) {}
+};
+
+static bool
+load_wav_fixture(const std::string& path, WavFixture& fixture)
+{
+  std::vector<ui8_t> wav;
+  if ( ! read_file(path, wav) || wav.size() < 12 || memcmp(&wav[0], "RIFF", 4) != 0 || memcmp(&wav[8], "WAVE", 4) != 0 )
     return false;
 
   size_t p = 12;
-  block_align = 0;
   while ( p + 8 <= wav.size() )
     {
       ui32_t size = wav[p + 4] | (wav[p + 5] << 8) | (wav[p + 6] << 16) | ((ui32_t)wav[p + 7] << 24);
-      if ( memcmp(&wav[p], "fmt ", 4) == 0 && size >= 16 )
-	block_align = wav[p + 8 + 12] | (wav[p + 8 + 13] << 8);
+      if ( memcmp(&wav[p], "fmt ", 4) == 0 && size >= 16 && p + 8 + 16 <= wav.size() )
+	{
+	  const ui8_t* f = &wav[p + 8];
+	  fixture.sample_rate = f[4] | (f[5] << 8) | (f[6] << 16) | ((ui32_t)f[7] << 24);
+	  fixture.block_align = f[12] | (f[13] << 8);
+	}
       if ( memcmp(&wav[p], "data", 4) == 0 )
 	{
-	  data_at = p + 8;
-	  data_len = size;
-	  return block_align != 0 && data_at + data_len <= wav.size();
+	  if ( fixture.block_align == 0 || size > wav.size() - (p + 8) )
+	    return false;
+	  fixture.data.assign(wav.begin() + p + 8, wav.begin() + p + 8 + size);
+	  return true;
 	}
       p += 8 + size + (size & 1);
     }
   return false;
+}
+
+// Number of pictures in an MPEG-2 elementary stream: picture start codes 00 00 01 00
+static ui32_t
+count_pictures(const std::vector<ui8_t>& ves)
+{
+  ui32_t count = 0;
+  for ( size_t i = 0; i + 3 < ves.size(); ++i )
+    if ( ves[i] == 0 && ves[i + 1] == 0 && ves[i + 2] == 1 && ves[i + 3] == 0 )
+      ++count;
+  return count;
 }
 
 static void
@@ -180,63 +267,40 @@ check_wav_elements()
   const std::string out = "fixture-mxf-test-wav.mxf";
   remove(out.c_str());
 
+  WavFixture fixture;
   PCM::WAVParser parser;
   PCM::AudioDescriptor desc;
-  WriterInfo info;
-  info.LabelSetType = LS_MXF_SMPTE;
-  Kumu::GenRandomUUID(info.AssetUUID);
-  check(ASDCP_SUCCESS(parser.OpenRead(in, ASDCP::Rational(24, 1))) && ASDCP_SUCCESS(parser.FillAudioDescriptor(desc))
-	&& ASDCP_SUCCESS(parser.Reset()), "wav: open the fixture");
+  bool ready = load_wav_fixture(in, fixture)
+    && ASDCP_SUCCESS(parser.OpenRead(in, EditRate_24)) && ASDCP_SUCCESS(parser.FillAudioDescriptor(desc));
+  check(ready, "wav: open the fixture");
+  if ( ! ready )
+    return;
 
   PCM::MXFWriter writer;
   PCM::FrameBuffer frame(PCM::CalcFrameBufferSize(desc));
-  check(ASDCP_SUCCESS(writer.OpenWrite(out, info, desc)), "wav: open the MXF writer");
+  check(ASDCP_SUCCESS(writer.OpenWrite(out, smpte_info(), desc)), "wav: open the MXF writer");
   while ( ASDCP_SUCCESS(parser.ReadFrame(frame)) )
     check(ASDCP_SUCCESS(writer.WriteFrame(frame)), "wav: write a frame");
   check(ASDCP_SUCCESS(writer.Finalize()), "wav: finalize");
 
-  std::vector<ui8_t> wav, mxf;
-  std::vector<MXFPacket> packets;
-  size_t data_at = 0, data_len = 0;
-  ui32_t block_align = 0;
-  check(read_file(in, wav) && wav_data(wav, data_at, data_len, block_align), "wav: parse the fixture");
-  check(read_file(out, mxf) && split_klv(mxf, packets), "wav: the MXF file is a sequence of KLV packets");
+  std::vector<ui8_t> mxf;
+  std::vector<MXFPacket> elements;
+  check(gc_elements(out, 0x16, mxf, elements), "wav: the MXF file is a sequence of KLV packets");
 
-  const size_t samples_per_frame = 48000 / 24;
-  const size_t frame_bytes = samples_per_frame * block_align;
-  size_t elements = 0, compared = 0;
-  bool keys_ok = true, lengths_ok = true, values_ok = true;
-  int element_number = -1;
-  for ( size_t i = 0; i < packets.size(); ++i )
-    {
-      const ui8_t* key = &mxf[packets[i].key_at];
-      if ( ! is_gc_element_key(key) || key[12] != 0x16 )
-	continue;
+  const size_t frame_bytes = fixture.sample_rate / EditRate_24.Numerator * fixture.block_align;
+  bool sizes_ok = true;
+  for ( size_t i = 0; i < elements.size(); ++i )
+    sizes_ok = sizes_ok && elements[i].length == frame_bytes;
 
-      // ST 382 Table 1: GC sound item, one element, wave frame-wrapped, number below 80h
-      keys_ok = keys_ok && key[13] == 0x01 && key[14] == 0x01 && key[15] < 0x80;
-      // ST 379-1 7.1: the element number stays constant through the container
-      if ( element_number < 0 )
-	element_number = key[15];
-      keys_ok = keys_ok && key[15] == element_number;
-      // ST 382 6.5.5: 4-byte BER long form (83h.xx.yy.zz); the value is one frame of samples
-      lengths_ok = lengths_ok && packets[i].length_size == 4 && mxf[packets[i].key_at + 16] == 0x83
-	&& packets[i].length == frame_bytes;
-      // ST 382 6.5.6: the element value is the wave audio data, frame after frame
-      if ( compared + packets[i].length <= data_len )
-	values_ok = values_ok && memcmp(&mxf[packets[i].value_at], &wav[data_at + compared], (size_t)packets[i].length) == 0;
-      else
-	values_ok = false;
-      compared += (size_t)packets[i].length;
-      ++elements;
-    }
+  check(elements.size() == fixture.data.size() / frame_bytes, "wav: one sound element per 24 fps frame");
+  // ST 382 Table 1: wave frame-wrapped element (01h)
+  check(element_keys_ok(mxf, elements, 0x01), "wav: element key bytes 13-16 (ST 382 Table 1)");
+  // ST 382 6.5.5: 4-byte BER long form (83h.xx.yy.zz), one frame of samples each
+  check(element_lengths_ok(mxf, elements, 4) && sizes_ok, "wav: element length is 83h plus 3 bytes and one frame of samples (ST 382 6.5.5)");
+  // ST 382 6.5.6: the element values are the wave audio data, frame after frame
+  check(element_values(mxf, elements) == fixture.data, "wav: element values are the wave data (ST 382 6.5.6)");
 
-  check(elements == data_len / frame_bytes, "wav: one sound element per 24 fps frame");
-  check(keys_ok, "wav: element key bytes 13-16 (ST 382 Table 1)");
-  check(lengths_ok, "wav: element length is 83h plus 3 bytes and one frame of samples (ST 382 6.5.5)");
-  check(values_ok && compared == data_len, "wav: element values are the wave data (ST 382 6.5.6)");
-
-  // a second pass after Reset() reads the same number of frames
+  // the parser has reached the end: two more passes after Reset() read every frame again
   ui32_t second_pass = 0, third_pass = 0;
   check(ASDCP_SUCCESS(parser.Reset()), "wav: reset");
   while ( ASDCP_SUCCESS(parser.ReadFrame(frame)) )
@@ -244,7 +308,7 @@ check_wav_elements()
   check(ASDCP_SUCCESS(parser.Reset()), "wav: reset again");
   while ( ASDCP_SUCCESS(parser.ReadFrame(frame)) )
     ++third_pass;
-  check(second_pass == data_len / frame_bytes && third_pass == second_pass, "wav: Reset() after the end of the data rewinds");
+  check(second_pass == elements.size() && third_pass == second_pass, "wav: Reset() after the end of the data rewinds");
   remove(out.c_str());
 }
 
@@ -255,17 +319,18 @@ check_mpeg_elements()
   const std::string out = "fixture-mxf-test-mpeg.mxf";
   remove(out.c_str());
 
+  std::vector<ui8_t> ves;
   MPEG2::Parser parser;
   MPEG2::VideoDescriptor desc;
-  WriterInfo info;
-  info.LabelSetType = LS_MXF_SMPTE;
-  Kumu::GenRandomUUID(info.AssetUUID);
   // no Reset() here: ReadFrame must work straight after OpenRead
-  check(ASDCP_SUCCESS(parser.OpenRead(in)) && ASDCP_SUCCESS(parser.FillVideoDescriptor(desc)), "mpeg: open the fixture");
+  bool ready = read_file(in, ves) && ASDCP_SUCCESS(parser.OpenRead(in)) && ASDCP_SUCCESS(parser.FillVideoDescriptor(desc));
+  check(ready, "mpeg: open the fixture");
+  if ( ! ready )
+    return;
 
   MPEG2::MXFWriter writer;
   MPEG2::FrameBuffer frame(4 * Kumu::Megabyte);
-  check(ASDCP_SUCCESS(writer.OpenWrite(out, info, desc)), "mpeg: open the MXF writer");
+  check(ASDCP_SUCCESS(writer.OpenWrite(out, smpte_info(), desc)), "mpeg: open the MXF writer");
   ui32_t frames = 0;
   while ( ASDCP_SUCCESS(parser.ReadFrame(frame)) )
     {
@@ -274,43 +339,23 @@ check_mpeg_elements()
     }
   check(ASDCP_SUCCESS(writer.Finalize()), "mpeg: finalize");
 
-  // a second pass after Reset() reads the same frames
   ui32_t second_pass = 0;
   check(ASDCP_SUCCESS(parser.Reset()), "mpeg: reset");
   while ( ASDCP_SUCCESS(parser.ReadFrame(frame)) )
     ++second_pass;
   check(second_pass == frames, "mpeg: Reset() rewinds to the first frame");
 
-  std::vector<ui8_t> ves, mxf;
-  std::vector<MXFPacket> packets;
-  check(read_file(in, ves), "mpeg: read the fixture");
-  check(read_file(out, mxf) && split_klv(mxf, packets), "mpeg: the MXF file is a sequence of KLV packets");
+  std::vector<ui8_t> mxf;
+  std::vector<MXFPacket> elements;
+  check(gc_elements(out, 0x15, mxf, elements), "mpeg: the MXF file is a sequence of KLV packets");
 
-  std::vector<ui8_t> joined;
-  size_t elements = 0;
-  bool keys_ok = true, lengths_ok = true;
-  int element_number = -1;
-  for ( size_t i = 0; i < packets.size(); ++i )
-    {
-      const ui8_t* key = &mxf[packets[i].key_at];
-      if ( ! is_gc_element_key(key) || key[12] != 0x15 )
-	continue;
-
-      // ST 381-1 6.1: picture item, frame wrapped picture element (05h)
-      keys_ok = keys_ok && key[13] == 0x01 && key[14] == 0x05 && key[15] < 0x80;
-      if ( element_number < 0 )
-	element_number = key[15];
-      keys_ok = keys_ok && key[15] == element_number;
-      // ST 381-1 6.1.4: frame wrapping uses a 4-byte BER long form length (83h)
-      lengths_ok = lengths_ok && packets[i].length_size == 4 && mxf[packets[i].key_at + 16] == 0x83;
-      joined.insert(joined.end(), &mxf[packets[i].value_at], &mxf[packets[i].value_at] + packets[i].length);
-      ++elements;
-    }
-
-  check(frames == 12 && elements == frames, "mpeg: one picture element per frame");
-  check(keys_ok, "mpeg: element key bytes 13-16 (ST 381-1 6.1)");
-  check(lengths_ok, "mpeg: element length is 83h plus 3 bytes (ST 381-1 6.1.4)");
-  check(joined == ves, "mpeg: the elements hold the whole elementary stream");
+  // ST 381-1 5.1.2: one video access unit per content package
+  check(frames == count_pictures(ves) && elements.size() == frames, "mpeg: one picture element per frame");
+  // ST 381-1 6.1: frame wrapped picture element (05h)
+  check(element_keys_ok(mxf, elements, 0x05), "mpeg: element key bytes 13-16 (ST 381-1 6.1)");
+  // ST 381-1 6.1.4: 4-byte BER long form length (83h)
+  check(element_lengths_ok(mxf, elements, 4), "mpeg: element length is 83h plus 3 bytes (ST 381-1 6.1.4)");
+  check(element_values(mxf, elements) == ves, "mpeg: the elements hold the whole elementary stream");
   remove(out.c_str());
 }
 
@@ -322,14 +367,14 @@ check_as02_wav_clip()
   const std::string out = "fixture-mxf-test-as02-wav.mxf";
   remove(out.c_str());
 
+  WavFixture fixture;
   PCM::WAVParser parser;
   PCM::AudioDescriptor desc;
-  WriterInfo info;
-  info.LabelSetType = LS_MXF_SMPTE;
-  Kumu::GenRandomUUID(info.AssetUUID);
-  check(ASDCP_SUCCESS(parser.OpenRead(in, ASDCP::Rational(24, 1))) && ASDCP_SUCCESS(parser.FillAudioDescriptor(desc))
-	&& ASDCP_SUCCESS(parser.Reset()), "as-02 wav: open the fixture");
-  desc.EditRate = ASDCP::Rational(24, 1);
+  bool ready = load_wav_fixture(in, fixture)
+    && ASDCP_SUCCESS(parser.OpenRead(in, EditRate_24)) && ASDCP_SUCCESS(parser.FillAudioDescriptor(desc));
+  check(ready, "as-02 wav: open the fixture");
+  if ( ! ready )
+    return;
 
   MXF::WaveAudioDescriptor* essence_descriptor = new MXF::WaveAudioDescriptor(&DefaultSMPTEDict());
   check(ASDCP_SUCCESS(PCM_ADesc_to_MD(desc, essence_descriptor)), "as-02 wav: fill the descriptor");
@@ -337,40 +382,23 @@ check_as02_wav_clip()
 
   AS_02::PCM::MXFWriter writer;
   PCM::FrameBuffer frame(PCM::CalcFrameBufferSize(desc));
-  check(ASDCP_SUCCESS(writer.OpenWrite(out, info, essence_descriptor, sub_descriptors, ASDCP::Rational(24, 1))),
+  check(ASDCP_SUCCESS(writer.OpenWrite(out, smpte_info(), essence_descriptor, sub_descriptors, EditRate_24)),
 	"as-02 wav: open the MXF writer");
   while ( ASDCP_SUCCESS(parser.ReadFrame(frame)) )
     check(ASDCP_SUCCESS(writer.WriteFrame(frame)), "as-02 wav: write a frame");
   check(ASDCP_SUCCESS(writer.Finalize()), "as-02 wav: finalize");
 
-  std::vector<ui8_t> wav, mxf;
-  std::vector<MXFPacket> packets;
-  size_t data_at = 0, data_len = 0;
-  ui32_t block_align = 0;
-  check(read_file(in, wav) && wav_data(wav, data_at, data_len, block_align), "as-02 wav: parse the fixture");
-  check(read_file(out, mxf) && split_klv(mxf, packets), "as-02 wav: the MXF file is a sequence of KLV packets");
+  std::vector<ui8_t> mxf;
+  std::vector<MXFPacket> elements;
+  check(gc_elements(out, 0x16, mxf, elements), "as-02 wav: the MXF file is a sequence of KLV packets");
 
-  size_t elements = 0;
-  bool key_ok = false, length_ok = false, value_ok = false;
-  for ( size_t i = 0; i < packets.size(); ++i )
-    {
-      const ui8_t* key = &mxf[packets[i].key_at];
-      if ( ! is_gc_element_key(key) || key[12] != 0x16 )
-	continue;
-
-      // ST 382 Table 1: wave clip-wrapped element (02h)
-      key_ok = key[13] == 0x01 && key[14] == 0x02 && key[15] < 0x80;
-      // ST 382 6.5.5: 8-byte BER long form (87h) for clip wrapping
-      length_ok = packets[i].length_size == 8 && mxf[packets[i].key_at + 16] == 0x87 && packets[i].length == data_len;
-      // ST 382 6.5.6: the element value is the complete wave audio data
-      value_ok = length_ok && memcmp(&mxf[packets[i].value_at], &wav[data_at], data_len) == 0;
-      ++elements;
-    }
-
-  check(elements == 1, "as-02 wav: one clip-wrapped sound element");
-  check(key_ok, "as-02 wav: element key bytes 13-16 (ST 382 Table 1, clip)");
-  check(length_ok, "as-02 wav: element length is 87h plus 7 bytes (ST 382 6.5.5)");
-  check(value_ok, "as-02 wav: element value is the complete wave data (ST 382 6.5.6)");
+  check(elements.size() == 1, "as-02 wav: one clip-wrapped sound element");
+  // ST 382 Table 1: wave clip-wrapped element (02h)
+  check(element_keys_ok(mxf, elements, 0x02), "as-02 wav: element key bytes 13-16 (ST 382 Table 1, clip)");
+  // ST 382 6.5.5: 8-byte BER long form (87h) for clip wrapping
+  check(element_lengths_ok(mxf, elements, 8), "as-02 wav: element length is 87h plus 7 bytes (ST 382 6.5.5)");
+  // ST 382 6.5.6: the element value is the complete wave audio data
+  check(element_values(mxf, elements) == fixture.data, "as-02 wav: element value is the complete wave data (ST 382 6.5.6)");
   remove(out.c_str());
 }
 #endif

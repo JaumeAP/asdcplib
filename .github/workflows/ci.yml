@@ -47,11 +47,9 @@ jobs:
       run: make install DESTDIR="$RUNNER_TEMP/stage"
     - name: dev headers installed
       run: test -f "$RUNNER_TEMP/stage/usr/local/include/MXF.h"
-    # keep check_PROGRAMS in step with src/Makefile.am: it leaves out tt-xform (tt-xform.cpp is
-    # missing upstream); the media tests read the fixtures in tests/
+    # the media tests read the fixtures in tests/
     - name: make check
-      run: make -C src check
-        check_PROGRAMS="asdcp-mem-test path-test asdcp-version fips-186-rng-test aes-hmac-test as-02-iab-readframe-test fixture-mxf-test"
+      run: make check
 
   build_ubuntu_cmake:
 

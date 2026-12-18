@@ -34,7 +34,7 @@ distributed. These files have the names and formats the scripts expect:
 
 The WAV file is written here from the RIFF/WAVE layout (WAVEFORMATEX with
 cbSize 0); the video files are encoded by ffmpeg (mpeg2video and libopenjpeg
-with the cinema2k profile). Run from the repository root:
+with the cinema2k profile). The files are written next to this script:
   python3 tests/make-fixtures.py
 """
 
@@ -42,11 +42,11 @@ import math
 import shutil
 import struct
 import subprocess
-import sys
 from pathlib import Path
 
 PREFIX = "DCPd1-M1"
-FRAMES = 12  # half a second at 24 fps: one GOP
+FPS = 24
+FRAMES = 12  # half a second: one GOP
 J2K_FRAMES = 2
 WAV_FRAMES = 4
 SAMPLE_RATE = 48000
@@ -56,7 +56,7 @@ BITS = 24
 
 def write_wav(path):
     """Write a sine per channel (different frequency each) as little-endian 24-bit PCM."""
-    samples = SAMPLE_RATE * WAV_FRAMES // 24
+    samples = SAMPLE_RATE * WAV_FRAMES // FPS
     block_align = CHANNELS * BITS // 8
     data = bytearray()
     for n in range(samples):
@@ -75,9 +75,9 @@ def ffmpeg(*args):
 
 
 def write_mpeg(path):
-    ffmpeg("-f", "lavfi", "-i", f"smptehdbars=size=1920x1080:rate=24:duration={FRAMES / 24}",
+    ffmpeg("-f", "lavfi", "-i", f"smptehdbars=size=1920x1080:rate={FPS}:duration={FRAMES / FPS}",
            "-c:v", "mpeg2video", "-profile:v", "main", "-level:v", "high",
-           "-pix_fmt", "yuv420p", "-g", "12", "-bf", "2", "-b:v", "500k",
+           "-pix_fmt", "yuv420p", "-g", str(FRAMES), "-bf", "2", "-b:v", "500k",
            "-flags", "+bitexact", "-fflags", "+bitexact", "-f", "mpeg2video", str(path))
 
 
@@ -85,7 +85,7 @@ def write_j2k(folder):
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir()
-    ffmpeg("-f", "lavfi", "-i", f"smptehdbars=size=2048x1080:rate=24:duration={J2K_FRAMES / 24}",
+    ffmpeg("-f", "lavfi", "-i", f"smptehdbars=size=2048x1080:rate={FPS}:duration={J2K_FRAMES / FPS}",
            "-c:v", "libopenjpeg", "-format", "j2k", "-profile:v", "cinema2k", "-cinema_mode", "2k_24",
            "-pix_fmt", "xyz12le", "-flags", "+bitexact", "-fflags", "+bitexact",
            "-start_number", "0", "-f", "image2", str(folder / "MM_2k_XYZ_%06d.j2c"))
@@ -96,8 +96,7 @@ def main():
     write_wav(here / f"{PREFIX}.wav")
     write_mpeg(here / f"{PREFIX}.mpg")
     write_j2k(here / PREFIX)
-    return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()

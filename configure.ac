@@ -103,6 +103,8 @@ AC_ARG_ENABLE([dev-headers],
        *) AC_MSG_ERROR([bad value ${enableval} for --enable-dev-headers]) ;;
      esac],[dev_headers=false])
      AM_CONDITIONAL([DEV_HEADERS], [test x$dev_headers = xtrue])
+     # tt-xform.cpp is not in the upstream repository: build the check program only when present
+     AM_CONDITIONAL([HAVE_TT_XFORM], [test x$dev_headers = xtrue && test -f "$srcdir/src/tt-xform.cpp"])
 AC_ARG_ENABLE([random-case-UUID],
      [  --enable-random-case-UUID    encode randomly-cased UUID values when the environment variable KM_USE_RANDOM_UUID is set],
      [case "${enableval}" in

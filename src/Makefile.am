@@ -299,7 +299,7 @@ endif
 
 # list of programs that need to be compiled for use in test suite
 check_PROGRAMS = asdcp-mem-test path-test asdcp-version
-if DEV_HEADERS
+if HAVE_TT_XFORM
 check_PROGRAMS += tt-xform
 endif
 
@@ -318,7 +318,7 @@ fips_186_rng_test_LDADD = libasdcp.la libkumu.la
 asdcp_version_SOURCES = asdcp-version.cpp
 asdcp_version_LDADD = libkumu.la 
 
-if DEV_HEADERS
+if HAVE_TT_XFORM
 nodist_tt_xform_SOURCES = tt-xform.cpp TimedText_Transform.h
 tt_xform_LDADD = libasdcp.la libkumu.la
 endif

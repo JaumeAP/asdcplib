@@ -1050,7 +1050,7 @@
           "test": "src/fixture-mxf-test.cpp::check_mpeg_elements"
         },
         {
-          "code": "src/MPEG2_Parser.cpp:348, src/MPEG2_Parser.cpp:150, src/MPEG2_Parser.cpp:439, src/MPEG2_Parser.cpp:542",
+          "code": "src/MPEG2_Parser.cpp:348, src/MPEG2_Parser.cpp:150, src/MPEG2_Parser.cpp:440, src/MPEG2_Parser.cpp:543",
           "id": "ST381-1-04",
           "quote": "The value field of the KLV coded element shall be the video access unit for frame wrapping.",
           "reason": "AUs starting with a sequence header (plus GOP) or a picture header are split correctly. An AU that starts with a GOP header not preceded by a sequence header is rejected: Goto_GOP only accepts ST_SEQ or ST_EXT (MPEG2_Parser.cpp:154-157), so a GOP header after slices returns RESULT_STATE, and the frame-start check at :439 and :542 allows only SEQ_START or PIC_START. Streams with one sequence header and many GOP headers fail. Test not run",
@@ -1059,7 +1059,7 @@
           "test": "-"
         },
         {
-          "code": "src/AS_DCP_MPEG2.cpp:608, src/MPEG2_Parser.cpp:472",
+          "code": "src/AS_DCP_MPEG2.cpp:608, src/MPEG2_Parser.cpp:473",
           "id": "ST381-1-05",
           "quote": "There shall be one video access unit.",
           "reason": "",
@@ -1167,7 +1167,7 @@
           "test": "-"
         },
         {
-          "code": "src/AS_DCP_MPEG2.cpp:646, src/MPEG2_Parser.cpp:282, src/MPEG2_Parser.cpp:552, src/AS_DCP.h:673",
+          "code": "src/AS_DCP_MPEG2.cpp:646, src/MPEG2_Parser.cpp:282, src/MPEG2_Parser.cpp:553, src/AS_DCP.h:673",
           "id": "ST381-1-17",
           "quote": "Offset in edit units from Display Order to Coded Order",
           "reason": "Writer stores Entry.TemporalOffset = -temporal_reference (the picture header field). For I B B P coded as I P B B (tr 0,3,1,2) it writes 0,-3,-1,-2; ST 377-1 lookup (display n + entry[n].TemporalOffset) and the Table A.5 example need +1,-1 style display-to-coded differences (0,+1,+1,-2). Correct only for I-only and non-reordered streams. temporal_ref is also truncated to ui8_t (MPEG2_Parser.cpp:282, AS_DCP.h:673)",
@@ -1185,7 +1185,7 @@
           "test": "-"
         },
         {
-          "code": "src/AS_DCP_MPEG2.cpp:636, src/AS_DCP_MPEG2.cpp:641, src/MPEG2_Parser.cpp:348, src/MPEG2_Parser.cpp:556",
+          "code": "src/AS_DCP_MPEG2.cpp:636, src/AS_DCP_MPEG2.cpp:641, src/MPEG2_Parser.cpp:348, src/MPEG2_Parser.cpp:557",
           "id": "ST381-1-19",
           "quote": "A sequence_header and a closed_GOP shall be present at the indexed picture.",
           "reason": "Bit 7 (0x80) is set when the frame has a GOP header with closed_gop=1; presence of a sequence header is never tested (FrameParser keeps only m_HasGOP and m_ClosedGOP). A closed GOP with no sequence header is flagged as random access",
@@ -1239,7 +1239,7 @@
           "test": "-"
         },
         {
-          "code": "src/MPEG2_Parser.cpp:439, src/AS_DCP_MPEG2.cpp:596",
+          "code": "src/MPEG2_Parser.cpp:440, src/AS_DCP_MPEG2.cpp:596",
           "id": "ST381-1-25",
           "quote": "a decoder shall assume that the desired start point of the track is the first frame of the track",
           "reason": "Writer starts the track at the first stream frame with origin 0 and never hides pre-charge frames. The parser only requires the stream to start with a sequence or picture header, it does not check that the first picture is decodable. Reader behaviour on undecodable first frames is not implemented",
@@ -1266,7 +1266,7 @@
           "test": "-"
         },
         {
-          "code": "src/MPEG2_Parser.cpp:439",
+          "code": "src/MPEG2_Parser.cpp:440",
           "id": "ST381-1-28",
           "quote": "then the multiplex shall be split into its component parts prior to wrapping",
           "reason": "asdcplib wraps only a raw video elementary stream (parser demands a sequence or picture start code); it never reads PS, TS or PES input and writes no sound or data elements or multiple descriptor",
@@ -1356,7 +1356,7 @@
           "test": "-"
         },
         {
-          "code": "src/PCM_Parser.cpp:118, src/PCM_Parser.cpp:173, src/Wav.cpp:336, src/Wav.cpp:338",
+          "code": "src/PCM_Parser.cpp:119, src/PCM_Parser.cpp:174, src/Wav.cpp:336, src/Wav.cpp:338",
           "id": "ST382-07",
           "quote": "stored as a little-endian integer (least significant byte first)",
           "reason": "AIFF input (big-endian samples, parsed at Wav.cpp:301-370) is accepted by WAVParser (PCM_Parser.cpp:118-131) and its bytes are copied verbatim by ReadFrame (PCM_Parser.cpp:173) with no byte swap anywhere in the read or write path. Resulting MXF holds big-endian samples; the standard states it does not define big-endian sound. WAV and RF64 input are little-endian and pass through unchanged",
@@ -1365,7 +1365,7 @@
           "test": "-"
         },
         {
-          "code": "src/PCM_Parser.cpp:173, src/AS_DCP_PCM.cpp:641",
+          "code": "src/PCM_Parser.cpp:174, src/AS_DCP_PCM.cpp:641",
           "id": "ST382-08",
           "quote": "Data shall be aligned to the most significant bit, and unused bits shall be set to zero.",
           "reason": "Sample bytes are not modified or checked: alignment, zero padding and channel order are whatever the input file has (RIFF PCM already satisfies this). No validation, no test",
