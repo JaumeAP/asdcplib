@@ -332,7 +332,6 @@ class MyPictureDescriptor : public JP2K::PictureDescriptor
 
 	//
 	JP2K::CodingStyleDefault_t coding_style_default;
-	memset(&coding_style_default, 0, sizeof(coding_style_default));
 
 	JP2K::CopyCodingStyleDefault(coding_style_default, m_JP2KSubDescriptor->CodingStyleDefault.const_get());
 

@@ -389,14 +389,14 @@ ASDCP::JP2K_PDesc_to_MD(const JP2K::PictureDescriptor& PDesc,
 
 
 //
-ui32_t
+void
 ASDCP::JP2K::CopyCodingStyleDefault(CodingStyleDefault_t& dst, const Kumu::ByteString& src)
 {
   const ui32_t len = src.Length();
   if ( len > sizeof(dst) )
     DefaultLogSink().Warn("CodingStyleDefault is %u bytes, the picture descriptor keeps %u\n", len, (ui32_t)sizeof(dst));
+  memset(&dst, 0, sizeof(dst));
   memcpy(&dst, src.RoData(), std::min<ui32_t>(len, sizeof(dst)));
-  return len;
 }
 
 //
@@ -456,7 +456,6 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
     }
 
   // CodingStyleDefault: a legal 43-byte value loses its last byte (see CopyCodingStyleDefault)
-  memset(&PDesc.CodingStyleDefault, 0, sizeof(CodingStyleDefault_t));
   CopyCodingStyleDefault(PDesc.CodingStyleDefault, EssenceSubDescriptor.CodingStyleDefault.const_get());
 
   // QuantizationDefault
