@@ -1,0 +1,10 @@
+# outputs of the src/*-tst.sh scripts; the extract/ and plaintext/ folders must exist
+*.mxf
+*.ves
+extract.wav
+plaintext.wav
+plaintext_2398.wav
+extract/*
+plaintext/*
+!extract/.gitkeep
+!plaintext/.gitkeep
