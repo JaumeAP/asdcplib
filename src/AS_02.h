@@ -100,7 +100,7 @@ namespace AS_02
     // Returns size in bytes of a single sample of data described by ADesc
     inline ui32_t CalcSampleSize(const ASDCP::MXF::WaveAudioDescriptor& d)
     {
-      return (d.QuantizationBits / 8) * d.ChannelCount;
+      return ((d.QuantizationBits + 7) / 8) * d.ChannelCount; // 20-bit audio takes 3 bytes
     }
 
       // Returns number of samples per frame of data described by ADesc

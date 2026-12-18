@@ -157,7 +157,9 @@ ASDCP::Wav::SimpleWaveHeader::ReadFromBuffer(const byte_t* buf, ui32_t buf_len, 
   while ( p < end_p )
     {
       test_fcc = fourcc(p); p += 4;
-      ui32_t chunk_size = KM_i32_LE(Kumu::cp2i<ui32_t>(p) + (Kumu::cp2i<ui32_t>(p) % 2)); p += sizeof(ui32_t);
+      ui32_t chunk_size = KM_i32_LE(Kumu::cp2i<ui32_t>(p)); p += sizeof(ui32_t);
+      // RIFF chunks start on even offsets: an odd-sized chunk is followed by a pad byte that is not part of its size
+      ui32_t chunk_pad = chunk_size % 2;
 
       if ( test_fcc == FCC_data )
 	{
@@ -187,11 +189,11 @@ ASDCP::Wav::SimpleWaveHeader::ReadFromBuffer(const byte_t* buf, ui32_t buf_len, 
 	  avgbps = KM_i32_LE(Kumu::cp2i<ui32_t>(p)); p += sizeof(ui32_t);
 	  blockalign = KM_i16_LE(Kumu::cp2i<ui16_t>(p)); p += sizeof(ui16_t);
 	  bitspersample = KM_i16_LE(Kumu::cp2i<ui16_t>(p)); p += sizeof(ui16_t);
-	  p += chunk_size - 16; // 16 is the number of bytes read in this block
+	  p += chunk_size - 16 + chunk_pad; // 16 is the number of bytes read in this block
 	}
       else
 	{
-	  p += chunk_size;
+	  p += chunk_size + chunk_pad;
 	}
     }
 

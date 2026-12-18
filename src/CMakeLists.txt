@@ -252,6 +252,13 @@ endif(WIN32)
 add_test(NAME fixture-mxf-test COMMAND fixture-mxf-test)
 set_tests_properties(fixture-mxf-test PROPERTIES ENVIRONMENT "TEST_FILES=${PROJECT_SOURCE_DIR}/tests")
 
+add_executable(wav-header-test "wav-header-test.cpp")
+target_link_libraries(wav-header-test general libasdcp)
+if(WIN32)
+	target_link_libraries(wav-header-test general Advapi32.lib)
+endif(WIN32)
+add_test(NAME wav-header-test COMMAND wav-header-test)
+
 if (HAVE_OPENSSL)
 	add_executable(aes-hmac-test "aes-hmac-test.cpp")
 	target_link_libraries(aes-hmac-test general libasdcp)

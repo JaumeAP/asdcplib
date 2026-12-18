@@ -80,6 +80,8 @@ Most rows are `partly met` because no test checks them against the standard. `te
 
 The DCP and IMF track files that asdcplib writes for valid input today are what current servers and validators accept, so these fixes must leave those bytes unchanged. Each item below only (a) makes the reader accept more valid files, (b) rejects or corrects input that today produces a broken file, or (c) changes a file only on an error path. To prove it, wrap the `tests/` fixtures before and after the fix and compare the MXF files byte for byte (except the random UUIDs and dates).
 
+Done so far (checked by wrapping the fixtures with untouched upstream and with the fork: only the version string differs outside the random fields): WAV chunk padding (`data` length exact, pad byte skipped after odd chunks; test `wav-header-test`), 20-bit `CalcSampleSize`, the `DCAudioChannel_Rtrs` name. Every other item below is still open.
+
 Reader only (written files unchanged):
 
 1. Accept short-form BER lengths (`src/KM_util.cpp:658`, `src/KM_util.h:151`, `src/KLV.cpp:101`, `src/h__Reader.cpp:212`) (ST377-1-25, ST379-1-06).

@@ -903,7 +903,7 @@ namespace ASDCP {
       // Returns size in bytes of a single sample of data described by ADesc
       inline ui32_t CalcSampleSize(const AudioDescriptor& ADesc)
 	{
-	  return (ADesc.QuantizationBits / 8) * ADesc.ChannelCount;
+	  return ((ADesc.QuantizationBits + 7) / 8) * ADesc.ChannelCount; // 20-bit audio takes 3 bytes
 	}
 
       // Returns number of samples per frame of data described by ADesc

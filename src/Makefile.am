@@ -351,6 +351,12 @@ TESTS += as-02-iab-readframe-test
 CLEANFILES = as-02-iab-readframe-test.mxf
 endif
 
+# RIFF chunk walk of the WAV header reader (odd-sized chunks and their pad byte)
+check_PROGRAMS += wav-header-test
+wav_header_test_SOURCES = wav-header-test.cpp
+wav_header_test_LDADD = libasdcp.la libkumu.la
+TESTS += wav-header-test
+
 # wraps the tests/ fixtures and checks the MXF bytes against ST 379-1, ST 381-1 and ST 382
 check_PROGRAMS += fixture-mxf-test
 fixture_mxf_test_SOURCES = fixture-mxf-test.cpp
