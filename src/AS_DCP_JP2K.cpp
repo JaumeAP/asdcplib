@@ -442,7 +442,8 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
       DefaultLogSink().Warn("Unexpected PictureComponentSizing size: %u, should be 17.\n", tmp_size);
     }
 
-  // The fixed-size PDesc fields below are filled from file data: reject lengths that do not fit.
+  // The fixed-size PDesc fields below are filled from file data: reject QuantizationDefault, Ccap and
+  // the profile lists that do not fit. CodingStyleDefault is cut instead (see CopyCodingStyleDefault).
   if ( EssenceSubDescriptor.QuantizationDefault.const_get().Length() > JP2K::MaxDefaults
        || ( ! EssenceSubDescriptor.J2KExtendedCapabilities.empty()
 	    && EssenceSubDescriptor.J2KExtendedCapabilities.const_get().Ccap.size() > JP2K::MaxCapabilities )
