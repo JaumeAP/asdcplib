@@ -95,8 +95,8 @@ namespace JP2K
     };
 
   //
-  // Unbounded: reads the buffer without checking its end (a length below 2 is still rejected).
-  // Not for untrusted input; use the bounded form.
+  // Deprecated: reads the buffer without checking its end (a length below 2 is still rejected).
+  // Kept for the exported ABI; not for untrusted input. Use the bounded form, GetNextMarker(buf, end, Marker).
   ASDCP::Result_t GetNextMarker(const byte_t**, Marker&);
 
   // Bounded form: every read stays before end. RESULT_FAIL for a truncated marker,
