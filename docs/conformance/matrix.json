@@ -1819,6 +1819,42 @@
       "title": "SMPTE ST 390:2011 Television - Material Exchange Format (MXF) - Specialized Operational Pattern \"Atom\" (Simple Representation of Single Item)"
     },
     {
+      "edition": "2023 (update 1 of the 2001 standard)",
+      "file": "FIPS197.md",
+      "publisher": "NIST",
+      "rows": [
+        {
+          "code": "src/AS_DCP_AES.cpp:72, src/AS_DCP_AES.cpp:157",
+          "id": "FIPS197-01",
+          "quote": "The transformation of blocks that underlies AES-128, AES-192, and AES-256",
+          "reason": "Appendix B block encrypts to 3925841d02dc09fbdc118597196a0b32 (one block, zero IV)",
+          "requirement": "AES-128 cipher (5.1, Appendix B)",
+          "status": "met",
+          "test": "src/aes-hmac-test.cpp::test_fips197"
+        },
+        {
+          "code": "src/AS_DCP_AES.cpp:72, src/AS_DCP_AES.cpp:234",
+          "id": "FIPS197-02",
+          "quote": "The AES algorithm is capable of using cryptographic keys of 128, 192, and 256 bits to encrypt and decrypt data in blocks of 128 bits.",
+          "reason": "Appendix B ciphertext decrypts back to the input block",
+          "requirement": "AES-128 inverse cipher (5.3, Appendix B)",
+          "status": "met",
+          "test": "src/aes-hmac-test.cpp::test_fips197"
+        },
+        {
+          "code": "-",
+          "id": "FIPS197-03",
+          "quote": "This Standard specifes three instantiations of Rijndael: AES-128, AES-192, and AES-256",
+          "reason": "asdcplib uses only 128-bit keys (ST 429-6); it has no 192 or 256-bit path",
+          "requirement": "AES-192 and AES-256",
+          "status": "not applicable",
+          "test": "-"
+        }
+      ],
+      "source": "pdf/NIST_FIPS197-upd1.pdf",
+      "title": "NIST FIPS 197-upd1 Advanced Encryption Standard (AES)"
+    },
+    {
       "edition": "2013",
       "file": "ST428-12.md",
       "publisher": "SMPTE",

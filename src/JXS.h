@@ -126,7 +126,7 @@ namespace ASDCP
 
 				~CAP() {}
 
-				inline ui16_t Size()   const { return KM_i16_BE(*(ui16_t*)(m_MarkerData -2 )); }
+				inline ui16_t Size()   const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_MarkerData -2 )); }
 
 				void Dump(FILE* stream = 0) const;
 			};
@@ -147,7 +147,7 @@ namespace ASDCP
 
 				~NLT() {}
 
-				inline ui16_t Size()   const { return KM_i16_BE(*(ui16_t*)(m_MarkerData - 2)); }
+				inline ui16_t Size()   const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_MarkerData - 2)); }
 
 				void Dump(FILE* stream = 0) const;
 			};
@@ -170,14 +170,14 @@ namespace ASDCP
 
 				~PIH() {}
 
-				inline ui16_t LpihSize()	const { return KM_i16_BE(*(ui16_t*)(m_MarkerData - 2)); }
-				inline ui32_t LcodSize()	const { return KM_i32_BE(*(ui32_t*)(m_MarkerData)); }
-				inline ui16_t Ppih()		const { return KM_i16_BE(*(ui16_t*)(m_MarkerData + 4)); }
-				inline ui16_t Plev()		const { return KM_i16_BE(*(ui16_t*)(m_MarkerData + 6)); }
-				inline ui16_t Wf()			const { return KM_i16_BE(*(ui16_t*)(m_MarkerData + 8)); }
-				inline ui16_t Hf()			const { return KM_i16_BE(*(ui16_t*)(m_MarkerData + 10)); }
-				inline ui16_t Cw()			const { return KM_i16_BE(*(ui16_t*)(m_MarkerData + 12)); }
-				inline ui16_t Hsl()			const { return KM_i16_BE(*(ui16_t*)(m_MarkerData + 14)); }
+				inline ui16_t LpihSize()	const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_MarkerData - 2)); }
+				inline ui32_t LcodSize()	const { return KM_i32_BE(Kumu::cp2i<ui32_t>(m_MarkerData)); }
+				inline ui16_t Ppih()		const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_MarkerData + 4)); }
+				inline ui16_t Plev()		const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_MarkerData + 6)); }
+				inline ui16_t Wf()			const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_MarkerData + 8)); }
+				inline ui16_t Hf()			const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_MarkerData + 10)); }
+				inline ui16_t Cw()			const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_MarkerData + 12)); }
+				inline ui16_t Hsl()			const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_MarkerData + 14)); }
 				inline ui8_t  Nc()			const { return (*(ui8_t*)(m_MarkerData + 16)); }
 				inline ui8_t  Ng()			const { return *(ui8_t*)(m_MarkerData + 17); }
 				inline ui8_t  Ss()			const { return *(ui8_t*)(m_MarkerData + 18); }

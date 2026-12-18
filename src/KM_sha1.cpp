@@ -58,15 +58,9 @@ SHA1Transform(
     size_t i;
     CHAR64LONG16 block[1];      /* use array to appear as a pointer */
 
-    block[0].q[0] = reinterpret_cast<const CHAR64LONG16*>(buffer)->q[0];
-    block[0].q[1] = reinterpret_cast<const CHAR64LONG16*>(buffer)->q[1];
-    block[0].q[2] = reinterpret_cast<const CHAR64LONG16*>(buffer)->q[2];
-    block[0].q[3] = reinterpret_cast<const CHAR64LONG16*>(buffer)->q[3];
-    block[0].q[4] = reinterpret_cast<const CHAR64LONG16*>(buffer)->q[4];
-    block[0].q[5] = reinterpret_cast<const CHAR64LONG16*>(buffer)->q[5];
-    block[0].q[6] = reinterpret_cast<const CHAR64LONG16*>(buffer)->q[6];
-    block[0].q[7] = reinterpret_cast<const CHAR64LONG16*>(buffer)->q[7];
-    
+    // buffer may be unaligned: copy bytes instead of loading it as ui64_t.
+    memcpy(block[0].c, buffer, sizeof(block[0].c));
+
     /* Copy context->state[] to working vars */
     a = state[0];
     b = state[1];

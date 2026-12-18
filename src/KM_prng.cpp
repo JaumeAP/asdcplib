@@ -118,7 +118,7 @@ namespace{
 
         AutoMutex Lock(m_Lock);
         AES_init_ctx(&m_Context, sha_buf);
-        *(ui32_t*)(m_ctr_buf + 12) = 1;
+        Kumu::i2p<ui32_t>(1, m_ctr_buf + 12);
       }
         
       //
@@ -133,7 +133,7 @@ namespace{
           {
         memcpy(buf + gen_count, m_ctr_buf, RNG_BLOCK_SIZE);
         AES_encrypt(&m_Context, buf + gen_count);
-        *(ui32_t*)(m_ctr_buf + 12) += 1;
+        Kumu::i2p<ui32_t>(Kumu::cp2i<ui32_t>(m_ctr_buf + 12) + 1, m_ctr_buf + 12);
         gen_count += RNG_BLOCK_SIZE;
           }
                 
@@ -246,9 +246,8 @@ Kumu::Gen_FIPS_186_Value(const byte_t* key, ui32_t key_size, byte_t* out_buf, ui
       SHA1_Init(&SHA); // set t
       SHA1_Update(&SHA, xkey, xkey_len);
 
-      ui32_t* buf_p = (ui32_t*)sha_buf;
       for ( ui32_t i = 0; i < SHA1_DIGEST_LENGTH / sizeof(ui32_t); ++i )
-	*buf_p++ = KM_i32_BE(SHA.state[i]);
+	Kumu::i2p<ui32_t>(KM_i32_BE(SHA.state[i]), sha_buf + i * sizeof(ui32_t));
       memcpy(out_buf, sha_buf, xmin<ui32_t>(out_buf_len, SHA1_DIGEST_LENGTH));
 
       if ( out_buf_len <= SHA1_DIGEST_LENGTH )

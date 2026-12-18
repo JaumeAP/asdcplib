@@ -377,7 +377,7 @@ void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, i16_t &value)
 void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, ui16_t &value)
 {
 
-  value = KM_i16_LE(*(ui16_t*)(buf));
+  value = KM_i16_LE(Kumu::cp2i<ui16_t>(buf));
 }
 
 void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, i32_t &value)
@@ -389,13 +389,13 @@ void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, i32_t &value)
 void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, ui32_t &value)
 {
 
-  value = KM_i32_LE(*(ui32_t*)(buf));
+  value = KM_i32_LE(Kumu::cp2i<ui32_t>(buf));
 }
 
 void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, ui64_t &value)
 {
 
-  value = KM_i64_LE(*(ui64_t*)(buf));
+  value = KM_i64_LE(Kumu::cp2i<ui64_t>(buf));
 }
 
 void AS_02::ACES::ACESDataAccessor::AsBasicType(const byte_t *buf, real32_t &value)
@@ -442,7 +442,7 @@ void AS_02::ACES::ACESDataAccessor::AsChlist(const byte_t *buf, ui32_t size, chl
     buf++;
     ch.pixelType = KM_i32_LE(*(i32_t*)(buf));
     buf += 4;
-    ch.pLinear = KM_i32_LE(*(ui32_t*)(buf));
+    ch.pLinear = KM_i32_LE(Kumu::cp2i<ui32_t>(buf));
     buf += 4;
     ch.xSampling = KM_i32_LE(*(i32_t*)(buf));
     buf += 4;
@@ -481,7 +481,7 @@ void AS_02::ACES::ACESDataAccessor::AsRational(const byte_t *buf, ASDCP::Rationa
 {
 
   value.Numerator = KM_i32_LE(*(i32_t*)(buf));
-  value.Denominator = KM_i32_LE(*(ui32_t*)(buf + 4));
+  value.Denominator = KM_i32_LE(Kumu::cp2i<ui32_t>(buf + 4));
 }
 
 void AS_02::ACES::ACESDataAccessor::AsString(const byte_t *buf, ui32_t size, std::string &value)
@@ -523,6 +523,6 @@ void AS_02::ACES::ACESDataAccessor::AsV3f(const byte_t *buf, v3f &value)
 void AS_02::ACES::ACESDataAccessor::AsTimecode(const byte_t *buf, timecode &value)
 {
 
-  value.timeAndFlags = KM_i32_LE(*(ui32_t*)(buf));
-  value.userData = KM_i32_LE(*(ui32_t*)(buf + 4));
+  value.timeAndFlags = KM_i32_LE(Kumu::cp2i<ui32_t>(buf));
+  value.userData = KM_i32_LE(Kumu::cp2i<ui32_t>(buf + 4));
 }

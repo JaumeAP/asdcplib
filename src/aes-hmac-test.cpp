@@ -32,7 +32,7 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
   AES: the CBC-AES128 vectors of NIST SP 800-38A, F.2.1 and F.2.2, encrypted in one call
   and in two calls (the IV must carry over), and decrypted in two calls, to a separate
-  buffer (as AS_DCP_MXF.cpp does) and in place.
+  buffer (as AS_DCP_MXF.cpp does) and in place. FIPS 197 Appendix B: one AES-128 block.
   HMAC: MIC keys and HMAC-SHA1 values computed independently of asdcplib, for both the
   MXF Interop key (SHA-1 of key and nonce) and the SMPTE key (FIPS 186-2 generator).
   They were computed in Python: the MIC keys follow SMPTE 430-6 (Interop: the first 16
@@ -108,6 +108,28 @@ test_aes()
   check(memcmp(buf, pt, 64) == 0, "decrypt in place, two calls: plaintext");
 }
 
+// FIPS 197 (update 1), Appendix B: one AES-128 block. CBC with a zero IV over one
+// block is the bare cipher.
+static void
+test_fips197()
+{
+  byte_t key[16], iv[16], pt[16], ct[16], buf[16];
+  from_hex("2b7e151628aed2a6abf7158809cf4f3c", key, 16);
+  memset(iv, 0, 16);
+  from_hex("3243f6a8885a308d313198a2e0370734", pt, 16);
+  from_hex("3925841d02dc09fbdc118597196a0b32", ct, 16);
+
+  AESEncContext enc;
+  check(ASDCP_SUCCESS(enc.InitKey(key)) && ASDCP_SUCCESS(enc.SetIVec(iv))
+	&& ASDCP_SUCCESS(enc.EncryptBlock(pt, buf, 16)), "FIPS 197 B: encrypt");
+  check(memcmp(buf, ct, 16) == 0, "FIPS 197 B: ciphertext");
+
+  AESDecContext dec;
+  check(ASDCP_SUCCESS(dec.InitKey(key)) && ASDCP_SUCCESS(dec.SetIVec(iv))
+	&& ASDCP_SUCCESS(dec.DecryptBlock(ct, buf, 16)), "FIPS 197 B: decrypt");
+  check(memcmp(buf, pt, 16) == 0, "FIPS 197 B: plaintext");
+}
+
 static void
 test_hmac(LabelSet_t set_type, const char* name, const char* mic_hex, const char* hmac_hex)
 {
@@ -136,6 +158,7 @@ int
 main()
 {
   test_aes();
+  test_fips197();
   test_hmac(LS_MXF_INTEROP, "interop", "135ade121a3c38f30fcfd287b6ea5ae8",
 	    "134c1fb737901340a7f6509673595bf16f122d6d");
   test_hmac(LS_MXF_SMPTE, "smpte", "dc8b751a8c1beceda590172ffed8af44",

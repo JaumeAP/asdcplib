@@ -303,7 +303,7 @@ bool
 ASDCP::MXF::UTF16String::Unarchive(Kumu::MemIOReader* Reader)
 {
   erase();
-  const ui16_t* p = (ui16_t*)Reader->CurrentData();
+  const byte_t* p = Reader->CurrentData();
   ui32_t length = Reader->Remainder() / 2;
   char mb_buf[MB_LEN_MAX];
 
@@ -313,12 +313,12 @@ ASDCP::MXF::UTF16String::Unarchive(Kumu::MemIOReader* Reader)
   for ( ui32_t i = 0; i < length; i++ )
     {
       ui16_t pi;
-      memcpy(&pi, &p[i], sizeof(ui16_t));
+      memcpy(&pi, p + i * sizeof(ui16_t), sizeof(ui16_t));
       int count = wcrtomb(mb_buf, KM_i16_BE(pi), &ps);
 
       if ( count == -1 )
 	{
-	  DefaultLogSink().Error("Unable to decode wide character 0x%04hx\n", p[i]);
+	  DefaultLogSink().Error("Unable to decode wide character 0x%04hx\n", pi);
 	  return false;
 	}
 

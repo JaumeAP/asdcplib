@@ -116,16 +116,16 @@ namespace JP2K
 
 	  ~SIZ() {}
 
-	  inline ui16_t Rsize()   const { return KM_i16_BE(*(ui16_t*)m_MarkerData); }
-	  inline ui32_t Xsize()   const { return KM_i32_BE(*(ui32_t*)(m_MarkerData + 2)); }
-	  inline ui32_t Ysize()   const { return KM_i32_BE(*(ui32_t*)(m_MarkerData + 6)); }
-	  inline ui32_t XOsize()  const { return KM_i32_BE(*(ui32_t*)(m_MarkerData + 10)); }
-	  inline ui32_t YOsize()  const { return KM_i32_BE(*(ui32_t*)(m_MarkerData + 14)); }
-	  inline ui32_t XTsize()  const { return KM_i32_BE(*(ui32_t*)(m_MarkerData + 18)); }
-	  inline ui32_t YTsize()  const { return KM_i32_BE(*(ui32_t*)(m_MarkerData + 22)); }
-	  inline ui32_t XTOsize() const { return KM_i32_BE(*(ui32_t*)(m_MarkerData + 26)); }
-	  inline ui32_t YTOsize() const { return KM_i32_BE(*(ui32_t*)(m_MarkerData + 30)); }
-	  inline ui16_t Csize()   const { return KM_i16_BE(*(ui16_t*)(m_MarkerData + 34)); }
+	  inline ui16_t Rsize()   const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_MarkerData)); }
+	  inline ui32_t Xsize()   const { return KM_i32_BE(Kumu::cp2i<ui32_t>(m_MarkerData + 2)); }
+	  inline ui32_t Ysize()   const { return KM_i32_BE(Kumu::cp2i<ui32_t>(m_MarkerData + 6)); }
+	  inline ui32_t XOsize()  const { return KM_i32_BE(Kumu::cp2i<ui32_t>(m_MarkerData + 10)); }
+	  inline ui32_t YOsize()  const { return KM_i32_BE(Kumu::cp2i<ui32_t>(m_MarkerData + 14)); }
+	  inline ui32_t XTsize()  const { return KM_i32_BE(Kumu::cp2i<ui32_t>(m_MarkerData + 18)); }
+	  inline ui32_t YTsize()  const { return KM_i32_BE(Kumu::cp2i<ui32_t>(m_MarkerData + 22)); }
+	  inline ui32_t XTOsize() const { return KM_i32_BE(Kumu::cp2i<ui32_t>(m_MarkerData + 26)); }
+	  inline ui32_t YTOsize() const { return KM_i32_BE(Kumu::cp2i<ui32_t>(m_MarkerData + 30)); }
+	  inline ui16_t Csize()   const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_MarkerData + 34)); }
 	  void ReadComponent(const ui32_t index, ImageComponent_t& IC) const;
 	  void Dump(FILE* stream = 0) const;
 	};
@@ -151,7 +151,7 @@ namespace JP2K
 	  ~COD() {}
 	  
 	  inline ui8_t  ProgOrder()        const { return *(m_MarkerData + SGcodOFST ); }
-	  inline ui16_t Layers()           const { return KM_i16_BE(*(ui16_t*)(m_MarkerData + SGcodOFST + 1));}
+	  inline ui16_t Layers()           const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_MarkerData + SGcodOFST + 1));}
 	  inline ui8_t  DecompLevels()     const { return *(m_MarkerData + SPcodOFST); }
 	  inline ui8_t  CodeBlockWidth()   const { return *(m_MarkerData + SPcodOFST + 1) + 2; }
 	  inline ui8_t  CodeBlockHeight()  const { return *(m_MarkerData + SPcodOFST + 2) + 2; }
@@ -292,7 +292,7 @@ namespace JP2K
               assert(M.m_Type == MRK_CAP);
 
               m_Data = (ui16_t *) (M.m_Data + 4);
-			  m_Pcap = KM_i32_BE(*(ui32_t*)(M.m_Data));
+			  m_Pcap = KM_i32_BE(Kumu::cp2i<ui32_t>(M.m_Data));
 			  m_N = (M.m_DataSize - 4) >> 1;
           }
 

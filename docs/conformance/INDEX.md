@@ -12,6 +12,7 @@ Basis column: **must** = named in the list at the top of `src/AS_DCP.h` (lines 3
 | SMPTE ST 381-1:2005    | must  | 2005             | [ST381-1.md](ST381-1.md)       | MPEG-2 video mapping (AS-DCP MPEG-2)                                              |
 | SMPTE ST 382:2023      | must  | 2007             | [ST382.md](ST382.md)           | Broadcast Wave / AES3 audio mapping (PCM in AS-DCP and AS-02)                     |
 | SMPTE ST 390:2011      | must  | 2011             | [ST390.md](ST390.md)           | OP-Atom operational pattern (AS-DCP track files)                                  |
+| NIST FIPS 197-upd1     | must  | -                | [FIPS197.md](FIPS197.md)       | AES-128 block cipher used for essence encryption (AS_DCP_AES.cpp)                 |
 | SMPTE ST 428-12:2013   | could | -                | [ST428-12.md](ST428-12.md)     | D-Cinema common audio channel and soundfield group labels                         |
 | SMPTE ST 2067-201:2026 | could | -                | [ST2067-201.md](ST2067-201.md) | IMF Immersive Audio Bitstream track files (AS-02 IAB)                             |
 | SMPTE ST 2098-2:2022   | could | -                | [ST2098-2.md](ST2098-2.md)     | Immersive Audio Bitstream: only the preamble and frame framing asdcplib parses    |
@@ -34,6 +35,5 @@ These are named in `src/AS_DCP.h` and so are `must`, but have no file here. Text
 | ST 377:2004                 | no                                   |
 | ST 422:2006                 | other edition (2022)                 |
 | RFC 2104                    | yes                                  |
-| FIPS 197                    | yes (update 1)                       |
 
 The MXF Interop track file, encryption and operational constraints documents are also declared and are not published.
