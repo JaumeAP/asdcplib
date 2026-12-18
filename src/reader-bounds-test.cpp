@@ -379,6 +379,33 @@ test_j2k_cod()
   // cut to the struct's 42 bytes, logged, not rejected (the MXF path does the same)
   check(((const byte_t*)&desc->CodingStyleDefault)[41] == 0x22, "J2K COD: 43-byte COD is cut to 42 bytes, not rejected");
   delete desc;
+
+  // COD whose Lcod runs past the frame end (Lcod 48, 4 data bytes): rejected, no read past the frame
+  std::vector<byte_t> o;
+  o.push_back(0xff); o.push_back(0x4f);
+  o.push_back(0xff); o.push_back(0x52);
+  o.push_back(0x00); o.push_back(48);
+  o.insert(o.end(), 4, 0x22);
+  JP2K::FrameBuffer fo;
+  fo.Capacity((ui32_t)o.size());
+  memcpy(fo.Data(), &o[0], o.size());
+  fo.Size((ui32_t)o.size());
+  desc = new JP2K::PictureDescriptor;
+  check(JP2K::ParseMetadataIntoDesc(fo, *desc) == RESULT_RAW_FORMAT, "J2K COD: Lcod past the frame end is rejected");
+  delete desc;
+
+  // Lcod 0 wraps the data length: rejected
+  std::vector<byte_t> z;
+  z.push_back(0xff); z.push_back(0x4f);
+  z.push_back(0xff); z.push_back(0x52);
+  z.push_back(0x00); z.push_back(0);
+  JP2K::FrameBuffer fz;
+  fz.Capacity((ui32_t)z.size());
+  memcpy(fz.Data(), &z[0], z.size());
+  fz.Size((ui32_t)z.size());
+  desc = new JP2K::PictureDescriptor;
+  check(JP2K::ParseMetadataIntoDesc(fz, *desc) == RESULT_RAW_FORMAT, "J2K COD: Lcod 0 is rejected");
+  delete desc;
 }
 
 static void

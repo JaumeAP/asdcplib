@@ -155,6 +155,13 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  break;
 
 	case MRK_COD:
+	  // GetNextMarker does not check the frame end: a COD that overruns it is rejected before the copy
+	  if ( NextMarker.m_Data > end_p || NextMarker.m_DataSize > (ui32_t)(end_p - NextMarker.m_Data) )
+	    {
+	      DefaultLogSink().Error("COD length %u overruns the codestream frame\n", NextMarker.m_DataSize);
+	      return RESULT_RAW_FORMAT;
+	    }
+
 	  // a COD longer than the struct is cut and logged, as in the MXF path (shortcut note in AS_DCP.h)
 	  JP2K::CopyCodingStyleDefault(PDesc.CodingStyleDefault, NextMarker.m_Data, NextMarker.m_DataSize);
 	  break;
