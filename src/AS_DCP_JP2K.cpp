@@ -496,6 +496,11 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
   }
   else {
 
+	  if (EssenceSubDescriptor.J2KExtendedCapabilities.const_get().Ccap.size() > JP2K::MaxCapabilities) {
+		  DefaultLogSink().Error("J2KExtendedCapabilities has more than %u Ccap values\n", JP2K::MaxCapabilities);
+		  return RESULT_FORMAT;
+	  }
+
 	  PDesc.ExtendedCapabilities.Pcap = EssenceSubDescriptor.J2KExtendedCapabilities.const_get().Pcap;
 	  PDesc.ExtendedCapabilities.N = EssenceSubDescriptor.J2KExtendedCapabilities.const_get().Ccap.size();
 

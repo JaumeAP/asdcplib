@@ -191,11 +191,13 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	    
 			PDesc.ExtendedCapabilities.Pcap = CAP_.pcap();
 
-			PDesc.ExtendedCapabilities.N = CAP_.N();
+			PDesc.ExtendedCapabilities.N = 0;
 
-			for (i32_t i = 0; i < CAP_.N(); i++) {
+			// at most MaxCapabilities values, each read inside the frame (ccap(i) reads 2 bytes at m_Data + 4 * i)
+			for (i32_t i = 0; i < CAP_.N() && i < JP2K::MaxCapabilities && NextMarker.m_Data + 4 * i + 2 <= end_p; i++) {
 
 				PDesc.ExtendedCapabilities.Ccap[i] = CAP_.ccap(i);
+				PDesc.ExtendedCapabilities.N = i + 1;
 
 			}
 

@@ -38,6 +38,10 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   5. WAV fmt chunk cut short by the end of the buffer: rejected (an ASan build
      shows the old over-read).
   6. ACES header attribute whose size runs past the frame: rejected (same).
+  7. JPEG 2000 CAP marker announcing more than MaxCapabilities values, and an
+     MXF JPEG 2000 sub-descriptor with more Ccap values than that: at most
+     MaxCapabilities are kept, or the descriptor is rejected (an ASan build
+     shows the old writes past Ccap).
 */
 
 #include "AS_DCP_internal.h"
@@ -262,7 +266,49 @@ test_aces()
   check(ASDCP_FAILURE(AS_02::ACES::ParseMetadataIntoDesc(fb, desc)), "ACES: attribute past the frame is rejected");
 }
 
-// with an argument (eklv, stringvector, aiff, wav, aces) runs only that test
+static void
+test_j2k_cap()
+{
+  // SOC, a CAP marker announcing 100 Ccap values, SOD
+  std::vector<byte_t> v;
+  v.push_back(0xff); v.push_back(0x4f);
+  v.push_back(0xff); v.push_back(0x50);
+  v.push_back(0); v.push_back(206);      // Lcap: 2 + 4 (Pcap) + 200
+  v.push_back(0x00); v.push_back(0x02); v.push_back(0x00); v.push_back(0x00); // Pcap
+  v.insert(v.end(), 200, 0x11);
+  v.push_back(0xff); v.push_back(0x93);
+
+  JP2K::FrameBuffer fb;
+  fb.Capacity((ui32_t)v.size());
+  memcpy(fb.Data(), &v[0], v.size());
+  fb.Size((ui32_t)v.size());
+
+  // heap copy, so a write past Ccap[MaxCapabilities] leaves the allocation
+  JP2K::PictureDescriptor* desc = new JP2K::PictureDescriptor;
+  JP2K::ParseMetadataIntoDesc(fb, *desc);
+  check(desc->ExtendedCapabilities.N <= JP2K::MaxCapabilities, "J2K CAP: at most MaxCapabilities values are kept");
+  delete desc;
+}
+
+static void
+test_j2k_desc()
+{
+  // an MXF descriptor carrying more Ccap values than the picture descriptor holds
+  const Dictionary* dict = &DefaultSMPTEDict();
+  MXF::CDCIEssenceDescriptor essence(dict);
+  MXF::JPEG2000PictureSubDescriptor sub(dict);
+  sub.J2KExtendedCapabilities.get().Pcap = 0x00020000;
+  for ( int i = 0; i < 40; ++i )
+    sub.J2KExtendedCapabilities.get().Ccap.push_back(Kumu::ArchivableUi16(1));
+  sub.J2KExtendedCapabilities.set_has_value(true);
+
+  JP2K::PictureDescriptor* pdesc = new JP2K::PictureDescriptor;
+  check(MD_to_JP2K_PDesc(essence, sub, ASDCP::Rational(24, 1), ASDCP::Rational(24, 1), *pdesc) == RESULT_FORMAT,
+	"J2K descriptor: more than MaxCapabilities Ccap values is rejected");
+  delete pdesc;
+}
+
+// with an argument (eklv, stringvector, aiff, wav, aces, j2kcap, j2kdesc) runs only that test
 int
 main(int argc, const char** argv)
 {
@@ -272,6 +318,8 @@ main(int argc, const char** argv)
   if ( ! only || strcmp(only, "aiff") == 0 ) test_aiff();
   if ( ! only || strcmp(only, "wav") == 0 ) test_wav();
   if ( ! only || strcmp(only, "aces") == 0 ) test_aces();
+  if ( ! only || strcmp(only, "j2kcap") == 0 ) test_j2k_cap();
+  if ( ! only || strcmp(only, "j2kdesc") == 0 ) test_j2k_desc();
 
   if ( s_failures )
     {
