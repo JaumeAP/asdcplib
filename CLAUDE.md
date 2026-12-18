@@ -38,6 +38,8 @@ Only from this repository. A new library version is a new tag and a new release;
 
 - Dependencies in `~/.local`, at their latest release when a version is built (the versions each release links are on its line above): OpenSSL (`libcrypto.a`, `libssl.a`) and Xerces-C (`libxerces-c.a`, built with `--disable-shared --enable-static --disable-network`, macOS Unicode transcoder). Xerces-C needs `-framework CoreServices`. Autotools (autoconf, automake, libtool) are also the latest, in `~/.local`.
 
+- Dependency versions: nothing pins a version. `AX_LIB_OPENSSL([0.9.7])` is a minimum, `AX_LIB_XERCES` checks none, `src/KM_xml.cpp` still has `XERCES_VERSION_MAJOR < 3` branches, and the build uses whatever is in the given prefix. Verified on macOS arm64 (committed tree, autotools options above, `make check` 13/13 each, with the other dependency at the `~/.local` version): OpenSSL 1.0.2u, 1.1.1w and 3.0.22, and Xerces-C 3.1.4 and 3.2.5, all static. 1.0.2u needs its `Configure` target patched from `-arch x86_64` to `-arch arm64` (it has no arm64 target); 0.9.7 was not built (no arm64 or modern-clang support). The tool minimums (autoconf 2.59, automake 1.9, CMake 3.5) were not run: only the `~/.local` autotools and the installed CMake were used.
+
 - Compiler: Apple clang from Xcode (the `g++` driver), default flags (`-g -O2`), no extra standard or warning flags. Target: macOS arm64.
 
 - Warnings: the build has none of its own. Two remain from GNU libtool itself (`ltmain.sh`), not from asdcplib: the `-single_module` probe during configure and `-dylib_file` when linking against a library of the build tree; `make install DESTDIR=...` also prints libtool's relinking notes. A new warning is fixed, not ignored.
