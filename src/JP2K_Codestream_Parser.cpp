@@ -166,6 +166,21 @@ CopyCorrespondingProfiles(ASDCP::JP2K::CorrespondingProfile_t& dst, const ASDCP:
   return true;
 }
 
+static bool
+CopyQuantizationDefault(ASDCP::JP2K::QuantizationDefault_t& dst, const ASDCP::JP2K::Marker& QCD)
+{
+  if ( QCD.m_DataSize > ASDCP::JP2K::MaxDefaults )
+    {
+      DefaultLogSink().Error("Quantization Default length exceeds maximum %d\n", QCD.m_DataSize);
+      return false;
+    }
+
+  memset(&dst, 0, sizeof(dst));
+  memcpy(&dst, QCD.m_Data, QCD.m_DataSize);
+  dst.SPqcdLength = QCD.m_DataSize - 1;
+  return true;
+}
+
 ASDCP::Result_t
 ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDesc, byte_t* start_of_data)
 {
@@ -263,17 +278,10 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  break;
 
 	case MRK_QCD:
-	  memset(&PDesc.QuantizationDefault, 0, sizeof(QuantizationDefault_t));
-
-	  if ( NextMarker.m_DataSize > MaxDefaults )
-	    {
-	      DefaultLogSink().Error("Quantization Default length exceeds maximum %d\n", NextMarker.m_DataSize);
-	      return RESULT_RAW_FORMAT;
-	    }
+	  if ( ! CopyQuantizationDefault(PDesc.QuantizationDefault, NextMarker) )
+	    return RESULT_RAW_FORMAT;
 
 	  seen_qcd = true;
-	  memcpy(&PDesc.QuantizationDefault, NextMarker.m_Data, NextMarker.m_DataSize);
-	  PDesc.QuantizationDefault.SPqcdLength = NextMarker.m_DataSize - 1;
 	  break;
 
 	case MRK_CAP:
