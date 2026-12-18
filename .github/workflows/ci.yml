@@ -5,6 +5,10 @@ on:
     branches: [ master, main ]
   pull_request:
     branches: [ master, main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build_ubuntu_autoconf:
@@ -12,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: autoreconf
       run: autoreconf -if
     - name: configure
@@ -25,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: dependencies
       run: sudo apt-get update && sudo apt-get install -y
         libxerces-c-dev
@@ -37,13 +41,16 @@ jobs:
     - name: make
       working-directory: build
       run: make
+    - name: ctest
+      working-directory: build
+      run: ctest --output-on-failure --no-tests=error
 
   build_ubuntu_cmake_without_ssl:
 
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: Create build dir
       run: mkdir build
     - name: cmake
@@ -52,13 +59,16 @@ jobs:
     - name: make
       working-directory: build
       run: make
+    - name: ctest
+      working-directory: build
+      run: ctest --output-on-failure --no-tests=error
 
   build_ubuntu_cmake_without_xml:
 
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: Create build dir
       run: mkdir build
     - name: cmake
@@ -67,13 +77,16 @@ jobs:
     - name: make
       working-directory: build
       run: make
+    - name: ctest
+      working-directory: build
+      run: ctest --output-on-failure --no-tests=error
 
   build_ubuntu_cmake_with_jxs:
 
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v7
     - name: dependencies
       run: sudo apt-get update && sudo apt-get install -y
         libxerces-c-dev
@@ -85,3 +98,6 @@ jobs:
     - name: make
       working-directory: build
       run: make
+    - name: ctest
+      working-directory: build
+      run: ctest --output-on-failure --no-tests=error
