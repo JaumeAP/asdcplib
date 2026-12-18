@@ -162,7 +162,14 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	      return RESULT_RAW_FORMAT;
 	    }
 
-	  // a COD longer than the struct is cut and logged, as in the MXF path (shortcut note in AS_DCP.h)
+	  // a COD longer than the struct is rejected: cutting it here would make the written MXF value differ from the essence
+	  if ( NextMarker.m_DataSize > sizeof(CodingStyleDefault_t) )
+	    {
+	      DefaultLogSink().Error("COD length %u exceeds the CodingStyleDefault struct (%lu bytes)\n",
+				     NextMarker.m_DataSize, (unsigned long)sizeof(CodingStyleDefault_t));
+	      return RESULT_RAW_FORMAT;
+	    }
+
 	  JP2K::CopyCodingStyleDefault(PDesc.CodingStyleDefault, NextMarker.m_Data, NextMarker.m_DataSize);
 	  break;
 

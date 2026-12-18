@@ -375,9 +375,8 @@ test_j2k_cod()
   fb.Size((ui32_t)v.size());
 
   JP2K::PictureDescriptor* desc = new JP2K::PictureDescriptor;
-  JP2K::ParseMetadataIntoDesc(fb, *desc);
-  // cut to the struct's 42 bytes, logged, not rejected (the MXF path does the same)
-  check(((const byte_t*)&desc->CodingStyleDefault)[41] == 0x22, "J2K COD: 43-byte COD is cut to 42 bytes, not rejected");
+  // a codestream COD longer than the struct is rejected (cutting it would make the MXF value differ from the essence)
+  check(JP2K::ParseMetadataIntoDesc(fb, *desc) == RESULT_RAW_FORMAT, "J2K COD: 43-byte COD in the codestream is rejected");
   delete desc;
 
   // COD whose Lcod runs past the frame end (Lcod 48, 4 data bytes): rejected, no read past the frame
