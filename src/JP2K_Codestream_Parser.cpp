@@ -106,6 +106,66 @@ MinimumDataSize(ASDCP::JP2K::Marker_t type)
     }
 }
 
+// Each helper checks the count against its maximum next to the copy and returns false when it is over.
+static bool
+CopyCapabilities(ASDCP::JP2K::ExtendedCapabilities_t& dst, const ASDCP::JP2K::Accessor::CAP& CAP_)
+{
+  if ( CAP_.N() > ASDCP::JP2K::MaxCapabilities )
+    {
+      DefaultLogSink().Error("CAP holds %u Ccap values, the maximum is %d\n", (unsigned)CAP_.N(), ASDCP::JP2K::MaxCapabilities);
+      return false;
+    }
+
+  dst.Pcap = CAP_.pcap();
+  dst.N = 0;
+
+  for ( i32_t i = 0; i < CAP_.N(); i++ )
+    {
+      dst.Ccap[i] = CAP_.ccap(i + 1); // ccap is 1-based
+      dst.N = i + 1;
+    }
+
+  return true;
+}
+
+static bool
+CopyProfiles(ASDCP::JP2K::Profile_t& dst, const ASDCP::JP2K::Accessor::PRF& PRF_)
+{
+  ui16_t n = PRF_.N();
+
+  if ( n > ASDCP::JP2K::MaxPRFN )
+    {
+      DefaultLogSink().Error("Number (%d) of Pprf^i exceeds maximum supported\n", n);
+      return false;
+    }
+
+  dst.N = n;
+
+  for ( i32_t i = 0; i < n; i++ )
+    dst.Pprf[i] = PRF_.pprf(i + 1);
+
+  return true;
+}
+
+static bool
+CopyCorrespondingProfiles(ASDCP::JP2K::CorrespondingProfile_t& dst, const ASDCP::JP2K::Accessor::CPF& CPF_)
+{
+  ui16_t n = CPF_.N();
+
+  if ( n > ASDCP::JP2K::MaxCPFN )
+    {
+      DefaultLogSink().Error("Number (%d) of Pcpf^i exceeds maximum supported\n", n);
+      return false;
+    }
+
+  dst.N = n;
+
+  for ( i32_t i = 0; i < n; i++ )
+    dst.Pcpf[i] = CPF_.pcpf(i + 1);
+
+  return true;
+}
+
 ASDCP::Result_t
 ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDesc, byte_t* start_of_data)
 {
@@ -136,9 +196,6 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  break;
 	}
 
-      if ( in_tile && NextMarker.m_Type != MRK_SOT && NextMarker.m_Type != MRK_SOD )
-	continue;
-
       ui32_t minimum = MinimumDataSize(NextMarker.m_Type);
 
       if ( NextMarker.m_DataSize < minimum )
@@ -147,6 +204,9 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 				 NextMarker.m_DataSize, minimum);
 	  return RESULT_RAW_FORMAT;
 	}
+
+      if ( in_tile && NextMarker.m_Type != MRK_SOT && NextMarker.m_Type != MRK_SOD )
+	continue;
 
       switch ( NextMarker.m_Type )
 	{
@@ -217,72 +277,20 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  break;
 
 	case MRK_CAP:
-	  {
-	    Accessor::CAP CAP_(NextMarker);
-
-	    if ( CAP_.N() > JP2K::MaxCapabilities )
-	      {
-		DefaultLogSink().Error("CAP holds %u Ccap values, the maximum is %d\n", (unsigned)CAP_.N(), JP2K::MaxCapabilities);
-		return RESULT_RAW_FORMAT;
-	      }
-	    
-			PDesc.ExtendedCapabilities.Pcap = CAP_.pcap();
-
-			PDesc.ExtendedCapabilities.N = 0;
-
-			// at most MaxCapabilities values; ccap is 1-based, and N() counts the 16-bit values inside the segment
-			for (i32_t i = 0; i < CAP_.N(); i++) {
-
-				PDesc.ExtendedCapabilities.Ccap[i] = CAP_.ccap(i + 1);
-				PDesc.ExtendedCapabilities.N = i + 1;
-
-			}
-
-	  }
+	  if ( ! CopyCapabilities(PDesc.ExtendedCapabilities, Accessor::CAP(NextMarker)) )
+	    return RESULT_RAW_FORMAT;
 	  break;
 
-		case MRK_PRF:
-	  {
-	    Accessor::PRF PRF_(NextMarker);
-
-		ui16_t n = PRF_.N();
-
-		if ( n > MaxPRFN )
-	    {
-	      DefaultLogSink().Error("Number (%d) of Pprf^i exceeds maximum supported\n", n);
-	      return RESULT_RAW_FORMAT;
-	    }
-
-			PDesc.Profile.N = n;
-
-			for(i32_t i = 0; i < n ; i++) {
-
-				PDesc.Profile.Pprf[i] = PRF_.pprf(i+1);
-			}
-	  }
+	case MRK_PRF:
+	  if ( ! CopyProfiles(PDesc.Profile, Accessor::PRF(NextMarker)) )
+	    return RESULT_RAW_FORMAT;
 	  break;
 
-		case MRK_CPF:
-	  {
-	    Accessor::CPF CPF_(NextMarker);
-
-		ui16_t n = CPF_.N();
-
-		if ( n > MaxCPFN )
-	    {
-	      DefaultLogSink().Error("Number (%d) of Pcpf^i exceeds maximum supported\n", n);
-	      return RESULT_RAW_FORMAT;
-	    }
-
-			PDesc.CorrespondingProfile.N = n;
-
-			for(i32_t i = 0; i < n; i++) {
-
-				PDesc.CorrespondingProfile.Pcpf[i] = CPF_.pcpf(i+1);
-			}
-	  }
+	case MRK_CPF:
+	  if ( ! CopyCorrespondingProfiles(PDesc.CorrespondingProfile, Accessor::CPF(NextMarker)) )
+	    return RESULT_RAW_FORMAT;
 	  break;
-		default:
+	default:
 	  break;
 
 	}

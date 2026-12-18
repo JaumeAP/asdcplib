@@ -453,6 +453,19 @@ test_j2k_cod()
   check(desc->CodingStyleDefault.Scod == 0x22, "J2K tile: the main-header COD is kept, not the tile COD");
   delete desc;
 
+  // a short tile-part COD (Lcod 2) is refused as a short main-header COD would be
+  std::vector<byte_t> short_tile;
+  short_tile.push_back(0xff); short_tile.push_back(0x90);
+  put16(short_tile, 10);
+  put16(short_tile, 0);
+  put32(short_tile, 0);
+  short_tile.push_back(0); short_tile.push_back(1);
+  short_tile.push_back(0xff); short_tile.push_back(0x52);
+  put16(short_tile, 2);
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(j2k_frame(10, short_tile), *desc) == RESULT_RAW_FORMAT, "J2K tile: a short tile COD is rejected");
+  delete desc;
+
   // a codestream with a COD and no SIZ fails instead of returning zeros
   std::vector<byte_t> n;
   n.push_back(0xff); n.push_back(0x4f);
