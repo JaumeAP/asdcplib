@@ -200,6 +200,7 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 
       if ( NextMarker.m_DataSize < minimum )
 	{
+	  // +2: the segment length field counts itself, so the logged length is the data size plus two
 	  DefaultLogSink().Error("%s segment length %u is below %u\n", GetMarkerString(NextMarker.m_Type),
 				 NextMarker.m_DataSize + 2, minimum + 2);
 	  return RESULT_RAW_FORMAT;

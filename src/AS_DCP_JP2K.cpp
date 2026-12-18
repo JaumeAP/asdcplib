@@ -470,10 +470,9 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
   const Kumu::ByteString& sizing = EssenceSubDescriptor.PictureComponentSizing.const_get();
   CopyImageComponents(PDesc.ImageComponents, sizing.RoData(), sizing.Length());
 
-  // The fixed-size PDesc fields below are filled from file data: reject QuantizationDefault, Ccap and
-  // the profile lists that do not fit. CodingStyleDefault is cut instead (see CopyCodingStyleDefault).
-  if ( EssenceSubDescriptor.QuantizationDefault.const_get().Length() > JP2K::MaxDefaults
-       || ( ! EssenceSubDescriptor.J2KExtendedCapabilities.empty()
+  // The fixed-size PDesc fields below are filled from file data: reject Ccap and the profile lists
+  // that do not fit. CodingStyleDefault is cut instead (see CopyCodingStyleDefault); QuantizationDefault is checked where it is copied.
+  if ( ( ! EssenceSubDescriptor.J2KExtendedCapabilities.empty()
 	    && EssenceSubDescriptor.J2KExtendedCapabilities.const_get().Ccap.size() > JP2K::MaxCapabilities )
        || ( ! EssenceSubDescriptor.J2KProfile.empty()
 	    && EssenceSubDescriptor.J2KProfile.const_get().size() > JP2K::MaxPRFN )
