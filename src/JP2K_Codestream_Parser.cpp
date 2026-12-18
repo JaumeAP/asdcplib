@@ -122,6 +122,8 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
   PDesc.CorrespondingProfile.N = 0;
 
   bool seen_siz = false, seen_cod = false, seen_qcd = false;
+  // after the first SOT, only SOT and SOD matter: a tile-part COD or QCD overrides the tile, not the picture
+  bool in_tile = false;
 
   while ( p < end_p && ASDCP_SUCCESS(result) )
     {
@@ -134,6 +136,9 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  break;
 	}
 
+      if ( in_tile && NextMarker.m_Type != MRK_SOT && NextMarker.m_Type != MRK_SOD )
+	continue;
+
       ui32_t minimum = MinimumDataSize(NextMarker.m_Type);
 
       if ( NextMarker.m_DataSize < minimum )
@@ -145,6 +150,10 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 
       switch ( NextMarker.m_Type )
 	{
+	case MRK_SOT:
+	  in_tile = true;
+	  break;
+
 	case MRK_SOD:
 	  if ( start_of_data != 0 )
 	    *start_of_data = p - FB.RoData();

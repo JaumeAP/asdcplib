@@ -438,6 +438,21 @@ test_j2k_cod()
   check(j2k_parse(t, *desc) == RESULT_RAW_ESS, "J2K COD: truncated marker is rejected as raw essence");
   delete desc;
 
+  // a tile-part COD (0x33) after SOT does not replace the main-header COD (0x22)
+  std::vector<byte_t> tile;
+  tile.push_back(0xff); tile.push_back(0x90);            // SOT
+  put16(tile, 10);
+  put16(tile, 0);                                        // Isot
+  put32(tile, 0);                                        // Psot
+  tile.push_back(0); tile.push_back(1);                  // TPsot, TNsot
+  tile.push_back(0xff); tile.push_back(0x52);            // COD of the tile
+  put16(tile, 12);
+  tile.insert(tile.end(), 10, 0x33);
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(j2k_frame(10, tile), *desc) == RESULT_OK, "J2K tile: tile-part header parses");
+  check(desc->CodingStyleDefault.Scod == 0x22, "J2K tile: the main-header COD is kept, not the tile COD");
+  delete desc;
+
   // a codestream with a COD and no SIZ fails instead of returning zeros
   std::vector<byte_t> n;
   n.push_back(0xff); n.push_back(0x4f);
