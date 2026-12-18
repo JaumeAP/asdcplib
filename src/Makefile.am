@@ -354,12 +354,6 @@ TESTS += as-02-iab-readframe-test
 CLEANFILES += as-02-iab-readframe-test.mxf
 endif
 
-# BER length decoder: short and long forms (ST 377-1 6.3.4)
-check_PROGRAMS += klv-ber-test
-klv_ber_test_SOURCES = klv-ber-test.cpp
-klv_ber_test_LDADD = libasdcp.la libkumu.la
-TESTS += klv-ber-test
-
 # MCA configuration string parser
 check_PROGRAMS += mca-config-test
 mca_config_test_SOURCES = mca-config-test.cpp

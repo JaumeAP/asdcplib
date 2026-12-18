@@ -148,13 +148,7 @@ namespace Kumu
   // Return the length in bytes of a BER encoded value
   inline ui32_t BER_length(const byte_t* buf)
     {
-      if ( buf == 0 )
-	return 0;
-
-      if ( (*buf & 0x80) == 0 ) // short form: one byte
-	return 1;
-
-      if ( (*buf & 0xf0) != 0x80 )
+      if ( buf == 0 || (*buf & 0xf0) != 0x80 )
 	return 0;
 
       return (*buf & 0x0f) + 1;

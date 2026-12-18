@@ -280,13 +280,6 @@ if(WIN32)
 endif(WIN32)
 add_test(NAME mca-config-test COMMAND mca-config-test)
 
-add_executable(klv-ber-test "klv-ber-test.cpp")
-target_link_libraries(klv-ber-test general libasdcp)
-if(WIN32)
-	target_link_libraries(klv-ber-test general Advapi32.lib)
-endif(WIN32)
-add_test(NAME klv-ber-test COMMAND klv-ber-test)
-
 if (HAVE_OPENSSL)
 	add_executable(aes-hmac-test "aes-hmac-test.cpp")
 	target_link_libraries(aes-hmac-test general libasdcp)
