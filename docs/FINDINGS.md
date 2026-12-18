@@ -9,7 +9,9 @@ Findings of the conformance audit of nine SMPTE standards (`docs/conformance/`) 
 1. IMF / AS-02: ST 2067-5, -20, -21, -50, -201 (IAB); ST 2065-5 (ACES); ST 2124 (JPEG XS); RDD 47 (ISXD); ST 2052-1 and RP 2057 (timed text).
 1. Others: ST 2084 (PQ), 2095-1 (pink noise), 2098-2 (IAB), 268 (DPX), 170 and 240 (colorimetry).
 
-Audited (PDF and Markdown extract in `JaumeAP/normativas`): ST 377-1:2019, 377-4:2021, 379-1:2009, 381-1:2005, 382:2023, 390:2011, 428-12:2013, 2067-201:2026, 2098-2:2022. Not audited for lack of the text: the ST 429 series, ST 2067-5/-20/-21/-50, ST 422, ST 2124, ST 2065-5, RDD 47. Several audited editions are newer than the ones the code cites (ST 377-1 2004/2011, ST 382 2007).
+Which of them CineCert declares: the list at the top of `src/AS_DCP.h` (lines 37 to 61) names ST 429-2, -3, -4, -5, -6, -10, -14, ST 330, 336, 377 (2004), 377-1 (2011), 377-4 (2012), 390, 379-1, 381-1, 422, 382 (2007), RFC 2104, FIPS 197 and the unpublished MXF Interop documents. Those are `must`. Everything else the code cites (ST 428-12, 2067-201, 2098-2, and the rest of this list) is `could`. `docs/conformance/INDEX.md` marks each audited standard and lists the declared ones that have no file yet.
+
+Audited (PDF and Markdown extract in `JaumeAP/normativas`; of these nine, ST 377-1, 377-4, 379-1, 381-1, 382 and 390 are `must` and ST 428-12, 2067-201 and 2098-2 are `could`): ST 377-1:2019, 377-4:2021, 379-1:2009, 381-1:2005, 382:2023, 390:2011, 428-12:2013, 2067-201:2026, 2098-2:2022. Not audited for lack of the text: the ST 429 series, ST 2067-5/-20/-21/-50, ST 422, ST 2124, ST 2065-5, RDD 47. Several audited editions are newer than the ones the code cites (ST 377-1 2004/2011, ST 382 2007).
 
 ## 2. Status counts
 
