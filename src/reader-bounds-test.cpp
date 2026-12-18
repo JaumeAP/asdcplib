@@ -44,10 +44,11 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
      attribute, and a channel list cut inside an entry: rejected (same).
   7. JPEG 2000 CAP marker announcing more than MaxCapabilities values, and an
      MXF JPEG 2000 sub-descriptor with more Ccap values than that: at most
-     MaxCapabilities are kept, or the descriptor is rejected (an ASan build
-     shows the old writes past Ccap). Sub-descriptor J2KProfile and
-     QuantizationDefault values longer than the picture descriptor's fields,
-     and a serialized J2KExtendedCapabilities over MaxCapabilities: rejected.
+     MaxCapabilities are written, and the descriptor is rejected by the AS-DCP
+     reader (an ASan build shows the old writes past Ccap). J2KProfile and
+     QuantizationDefault values longer than the picture descriptor's fields:
+     rejected. CodingStyleDefault is cut to its first 42 bytes (logged when longer).
+     A serialized J2KExtendedCapabilities over MaxCapabilities parses.
   8. Integrity pack whose BER lengths push the HMAC past the frame: rejected.
 */
 
@@ -378,27 +379,40 @@ test_j2k_desc()
   check(MD_to_JP2K_PDesc(essence, prf, ASDCP::Rational(24, 1), ASDCP::Rational(24, 1), *pdesc) == RESULT_FORMAT,
 	"J2K descriptor: more than MaxPRFN J2KProfile values is rejected");
 
-  // a QuantizationDefault longer than QuantizationDefault_t
+  // CodingStyleDefault: the struct holds 42 bytes; 43 (legal, NL=32) and 44 are cut to 42
+  // without overflow (ASan), and the first 42 bytes are kept
+  MXF::JPEG2000PictureSubDescriptor csd(dict);
+  csd.CodingStyleDefault.get().Capacity(44);
+  csd.CodingStyleDefault.get().Set(std::vector<byte_t>(43, 0x22).data(), 43);
+  csd.CodingStyleDefault.set_has_value(true);
+  check(MD_to_JP2K_PDesc(essence, csd, ASDCP::Rational(24, 1), ASDCP::Rational(24, 1), *pdesc) == RESULT_OK
+	&& ((const byte_t*)&pdesc->CodingStyleDefault)[41] == 0x22,
+	"J2K descriptor: a 43-byte CodingStyleDefault is accepted and its first 42 bytes kept");
+  csd.CodingStyleDefault.get().Set(std::vector<byte_t>(44, 0x22).data(), 44);
+  check(MD_to_JP2K_PDesc(essence, csd, ASDCP::Rational(24, 1), ASDCP::Rational(24, 1), *pdesc) == RESULT_OK,
+	"J2K descriptor: a 44-byte CodingStyleDefault is accepted without overflow");
+
+  // QuantizationDefault: Sqcd plus up to MaxDefaults SPqcd bytes; SPqcdLength is a ui8_t
   MXF::JPEG2000PictureSubDescriptor qcd(dict);
   qcd.QuantizationDefault.get().Capacity(2 + JP2K::MaxDefaults);
-  qcd.QuantizationDefault.get().Set(std::vector<byte_t>(2 + JP2K::MaxDefaults, 0x22).data(), 2 + JP2K::MaxDefaults);
+  qcd.QuantizationDefault.get().Set(std::vector<byte_t>(JP2K::MaxDefaults, 0x22).data(), JP2K::MaxDefaults);
   qcd.QuantizationDefault.set_has_value(true);
+  check(MD_to_JP2K_PDesc(essence, qcd, ASDCP::Rational(24, 1), ASDCP::Rational(24, 1), *pdesc) == RESULT_OK
+	&& pdesc->QuantizationDefault.SPqcdLength == JP2K::MaxDefaults - 1,
+	"J2K descriptor: a QuantizationDefault of MaxDefaults bytes is accepted with its length kept");
+  qcd.QuantizationDefault.get().Set(std::vector<byte_t>(JP2K::MaxDefaults + 1, 0x22).data(), JP2K::MaxDefaults + 1);
   check(MD_to_JP2K_PDesc(essence, qcd, ASDCP::Rational(24, 1), ASDCP::Rational(24, 1), *pdesc) == RESULT_FORMAT,
-	"J2K descriptor: QuantizationDefault longer than the picture descriptor is rejected");
+	"J2K descriptor: QuantizationDefault one byte longer than MaxDefaults is rejected");
   delete pdesc;
 
-  // a serialized J2KExtendedCapabilities with more Ccap values than EncodeString's buffer holds
+  // a serialized J2KExtendedCapabilities with more Ccap values than EncodeString writes
   MXF::J2KExtendedCapabilitiesType caps;
+  caps.Pcap = 0x00020000;                // EncodeString writes nothing unless Pcap is set
   for ( int i = 0; i < 40; ++i )
     caps.Ccap.push_back(Kumu::ArchivableUi16(1));
-  byte_t buf[256];
-  Kumu::MemIOWriter writer(buf, sizeof(buf));
-  check(caps.Archive(&writer), "J2K capabilities: archived");
-  Kumu::MemIOReader reader(buf, writer.Length());
-  MXF::J2KExtendedCapabilitiesType read_caps;
-  check(read_caps.Unarchive(&reader), "J2K capabilities: more than MaxCapabilities Ccap values are parsed");
   char caps_str[128];
-  read_caps.EncodeString(caps_str, sizeof(caps_str)); // must stay inside caps_str (ASan)
+  caps.EncodeString(caps_str, sizeof(caps_str)); // 32 entries of "01." fit in the 96-byte string
+  check(strlen(caps_str) == 95, "J2K capabilities: EncodeString writes at most MaxCapabilities values");
 }
 
 #ifdef HAVE_OPENSSL

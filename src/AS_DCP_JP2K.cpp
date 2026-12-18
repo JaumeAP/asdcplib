@@ -432,7 +432,9 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
     }
 
   // The fixed-size PDesc fields below are filled from file data: reject lengths that do not fit.
-  if ( EssenceSubDescriptor.QuantizationDefault.const_get().Length() > 1 + JP2K::MaxDefaults
+  if ( EssenceSubDescriptor.QuantizationDefault.const_get().Length() > JP2K::MaxDefaults
+       || ( ! EssenceSubDescriptor.J2KExtendedCapabilities.empty()
+	    && EssenceSubDescriptor.J2KExtendedCapabilities.const_get().Ccap.size() > JP2K::MaxCapabilities )
        || ( ! EssenceSubDescriptor.J2KProfile.empty()
 	    && EssenceSubDescriptor.J2KProfile.const_get().size() > JP2K::MaxPRFN )
        || ( ! EssenceSubDescriptor.J2KCorrespondingProfile.empty()
@@ -442,9 +444,12 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
       return RESULT_FORMAT;
     }
 
-  // CodingStyleDefault
-  // a legal value can be 43 bytes (NL=32 with user-defined precincts); the 43rd byte has no field
+  // CodingStyleDefault: a legal 43-byte value (NL=32 with user-defined precincts) loses its last
+  // byte, because the struct holds 42; longer values are cut too, and logged
   memset(&PDesc.CodingStyleDefault, 0, sizeof(CodingStyleDefault_t));
+  if ( EssenceSubDescriptor.CodingStyleDefault.const_get().Length() > sizeof(CodingStyleDefault_t) )
+    DefaultLogSink().Warn("CodingStyleDefault is %u bytes, the picture descriptor keeps %u\n",
+			  EssenceSubDescriptor.CodingStyleDefault.const_get().Length(), (ui32_t)sizeof(CodingStyleDefault_t));
   memcpy(&PDesc.CodingStyleDefault,
 	 EssenceSubDescriptor.CodingStyleDefault.const_get().RoData(),
 	 std::min<ui32_t>(EssenceSubDescriptor.CodingStyleDefault.const_get().Length(), sizeof(CodingStyleDefault_t)));
@@ -507,11 +512,6 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
 
   }
   else {
-
-	  if (EssenceSubDescriptor.J2KExtendedCapabilities.const_get().Ccap.size() > JP2K::MaxCapabilities) {
-		  DefaultLogSink().Error("J2KExtendedCapabilities has more than %u Ccap values\n", JP2K::MaxCapabilities);
-		  return RESULT_FORMAT;
-	  }
 
 	  PDesc.ExtendedCapabilities.Pcap = EssenceSubDescriptor.J2KExtendedCapabilities.const_get().Pcap;
 	  PDesc.ExtendedCapabilities.N = EssenceSubDescriptor.J2KExtendedCapabilities.const_get().Ccap.size();

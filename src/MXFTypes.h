@@ -691,7 +691,7 @@ namespace ASDCP
         {
         public:
 	  ui32_t Pcap;
-	  Array<Kumu::ArchivableUi16> Ccap;
+	  Array<Kumu::ArchivableUi16> Ccap; // Unarchive keeps every value; consumers bound it to MaxCapabilities
 	
 	  bool HasValue() const { return true; }
 	  ui32_t ArchiveLength() const { return 0; }

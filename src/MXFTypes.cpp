@@ -827,12 +827,7 @@ ASDCP::MXF::J2KExtendedCapabilitiesType::Unarchive(Kumu::MemIOReader* Reader) {
       return false;
     }
 
- if ( ! Ccap.Unarchive(Reader) )
-    {
-        return false;
-    }
-
-  return true;
+  return Reader->ReadUi32BE(&Pcap) && Ccap.Unarchive(Reader);
 }
 
 //
@@ -843,7 +838,7 @@ ASDCP::MXF::J2KExtendedCapabilitiesType::EncodeString(char* str_buf, ui32_t buf_
 
   if ( Pcap != 0 && buf_len > str_len )
     {
-      // at most MaxCapabilities values fit in str_buf; MD_to_JP2K_PDesc rejects more
+      // at most MaxCapabilities values fit in the str_len bytes; the dump shows only those, MD_to_JP2K_PDesc rejects more
       for ( size_t i = 0; i < Ccap.size() && i < JP2K::MaxCapabilities; ++i )
         {
 	  snprintf(str_buf+(i*3), 4, "%02hx.", Ccap[i].value);

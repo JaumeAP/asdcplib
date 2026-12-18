@@ -334,7 +334,7 @@ class MyPictureDescriptor : public JP2K::PictureDescriptor
 	JP2K::CodingStyleDefault_t coding_style_default;
 	memset(&coding_style_default, 0, sizeof(coding_style_default));
 
-	// the length comes from the file: copy no more than the struct holds
+	// no reject here: this path does not check the length, so copy no more than the struct holds
 	memcpy(&coding_style_default,
 	       m_JP2KSubDescriptor->CodingStyleDefault.const_get().RoData(),
 	       std::min<ui32_t>(m_JP2KSubDescriptor->CodingStyleDefault.const_get().Length(), sizeof(coding_style_default)));
@@ -353,7 +353,7 @@ class MyPictureDescriptor : public JP2K::PictureDescriptor
     
 	ui32_t precinct_set_size = 0;
 
-	for ( int i = 0; coding_style_default.SPcod.PrecinctSize[i] != 0 && i < JP2K::MaxPrecincts; ++i )
+	for ( int i = 0; i < JP2K::MaxPrecincts && coding_style_default.SPcod.PrecinctSize[i] != 0; ++i )
 	  {
 	    ++precinct_set_size;
 	  }
