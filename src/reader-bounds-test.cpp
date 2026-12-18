@@ -359,6 +359,29 @@ test_j2k_cap()
 }
 
 static void
+test_j2k_cod()
+{
+  // SOC, a COD marker with 43 data bytes (legal with NL=32 precincts), SOD
+  std::vector<byte_t> v;
+  v.push_back(0xff); v.push_back(0x4f);
+  v.push_back(0xff); v.push_back(0x52);
+  v.push_back(0x00); v.push_back(45);    // Lcod: 2 + 43
+  v.insert(v.end(), 43, 0x22);
+  v.push_back(0xff); v.push_back(0x93);
+
+  JP2K::FrameBuffer fb;
+  fb.Capacity((ui32_t)v.size());
+  memcpy(fb.Data(), &v[0], v.size());
+  fb.Size((ui32_t)v.size());
+
+  JP2K::PictureDescriptor* desc = new JP2K::PictureDescriptor;
+  JP2K::ParseMetadataIntoDesc(fb, *desc);
+  // cut to the struct's 42 bytes, logged, not rejected (the MXF path does the same)
+  check(((const byte_t*)&desc->CodingStyleDefault)[41] == 0x22, "J2K COD: 43-byte COD is cut to 42 bytes, not rejected");
+  delete desc;
+}
+
+static void
 test_j2k_desc()
 {
   // an MXF descriptor carrying more Ccap values than the picture descriptor holds
@@ -461,7 +484,7 @@ test_intpack()
 }
 #endif
 
-// with an argument (eklv, stringvector, aiff, wav, aces, j2kcap, j2kdesc, intpack) runs only that test
+// with an argument (eklv, stringvector, aiff, wav, aces, j2kcap, j2kdesc, intpack, j2kcod) runs only that test
 int
 main(int argc, const char** argv)
 {
@@ -473,6 +496,7 @@ main(int argc, const char** argv)
   if ( ! only || strcmp(only, "aces") == 0 ) test_aces();
   if ( ! only || strcmp(only, "j2kcap") == 0 ) test_j2k_cap();
   if ( ! only || strcmp(only, "j2kdesc") == 0 ) test_j2k_desc();
+  if ( ! only || strcmp(only, "j2kcod") == 0 ) test_j2k_cod();
 #ifdef HAVE_OPENSSL
   if ( ! only || strcmp(only, "intpack") == 0 ) test_intpack();
 #endif

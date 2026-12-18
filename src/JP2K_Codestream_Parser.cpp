@@ -155,6 +155,7 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  break;
 
 	case MRK_COD:
+	  // a COD longer than the struct is cut and logged, as in the MXF path (shortcut note in AS_DCP.h)
 	  JP2K::CopyCodingStyleDefault(PDesc.CodingStyleDefault, NextMarker.m_Data, NextMarker.m_DataSize);
 	  break;
 

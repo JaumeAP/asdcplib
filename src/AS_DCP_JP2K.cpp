@@ -455,8 +455,8 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
       return RESULT_FORMAT;
     }
 
-  CopyCodingStyleDefault(PDesc.CodingStyleDefault, EssenceSubDescriptor.CodingStyleDefault.const_get().RoData(),
-			 EssenceSubDescriptor.CodingStyleDefault.const_get().Length());
+  const Kumu::ByteString& cs = EssenceSubDescriptor.CodingStyleDefault.const_get();
+  CopyCodingStyleDefault(PDesc.CodingStyleDefault, cs.RoData(), cs.Length());
 
   // QuantizationDefault
   memset(&PDesc.QuantizationDefault, 0, sizeof(QuantizationDefault_t));

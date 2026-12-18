@@ -333,8 +333,8 @@ class MyPictureDescriptor : public JP2K::PictureDescriptor
 	//
 	JP2K::CodingStyleDefault_t coding_style_default;
 
-	JP2K::CopyCodingStyleDefault(coding_style_default, m_JP2KSubDescriptor->CodingStyleDefault.const_get().RoData(),
-				     m_JP2KSubDescriptor->CodingStyleDefault.const_get().Length());
+	const Kumu::ByteString& cs = m_JP2KSubDescriptor->CodingStyleDefault.const_get();
+	JP2K::CopyCodingStyleDefault(coding_style_default, cs.RoData(), cs.Length());
 
 	fprintf(stream, "               Scod: %hhu\n", coding_style_default.Scod);
 	fprintf(stream, "   ProgressionOrder: %hhu\n", coding_style_default.SGcod.ProgressionOrder);
