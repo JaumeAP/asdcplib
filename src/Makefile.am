@@ -306,7 +306,7 @@ endif
 # sources for a test program
 # list of libraries to link against for a test program
 asdcp_mem_test_SOURCES = asdcp-mem-test.cpp
-asdcp_mem_test_LDADD = libasdcp.la
+asdcp_mem_test_LDADD = libasdcp.la libkumu.la
 asdcp_mem_test_CPPFLAGS = $(AM_CPPFLAGS) -DASDCP_PLATFORM=\"@host@\"
 
 path_test_SOURCES = path-test.cpp
