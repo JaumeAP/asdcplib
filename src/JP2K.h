@@ -244,7 +244,7 @@ namespace JP2K
 
           inline ui16_t N() const { return m_N; }
 
-          inline ui16_t pcpf(ui16_t i) const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_Data + 4 * (i - 1))); }
+          inline ui16_t pcpf(ui16_t i) const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_Data + 2 * (i - 1))); }
 
           void Dump(FILE* stream = 0) const;
       };
@@ -270,7 +270,7 @@ namespace JP2K
 
           inline ui16_t N() const { return m_N; }
 
-          inline ui16_t pprf(ui16_t i) const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_Data + 4 * (i - 1))); }
+          inline ui16_t pprf(ui16_t i) const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_Data + 2 * (i - 1))); }
 
           void Dump(FILE* stream = 0) const;
       };
@@ -302,7 +302,7 @@ namespace JP2K
 
 		  inline i8_t N() const { return m_N; }
 
-          inline ui16_t ccap(ui16_t i) const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_Data + 4 * (i - 1))); }
+          inline ui16_t ccap(ui16_t i) const { return KM_i16_BE(Kumu::cp2i<ui16_t>(m_Data + 2 * (i - 1))); }
 
           void Dump(FILE* stream = 0) const;
       };

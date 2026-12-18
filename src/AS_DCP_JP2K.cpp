@@ -389,13 +389,15 @@ ASDCP::JP2K_PDesc_to_MD(const JP2K::PictureDescriptor& PDesc,
 
 
 //
-void
+bool
 ASDCP::JP2K::CopyCodingStyleDefault(CodingStyleDefault_t& dst, const byte_t* data, ui32_t len)
 {
-  if ( len > sizeof(dst) )
+  bool fits = len <= sizeof(dst);
+  if ( ! fits )
     DefaultLogSink().Warn("CodingStyleDefault is %u bytes, the picture descriptor keeps %u\n", len, (ui32_t)sizeof(dst));
   memset(&dst, 0, sizeof(dst));
   memcpy(&dst, data, std::min<ui32_t>(len, sizeof(dst)));
+  return fits;
 }
 
 //

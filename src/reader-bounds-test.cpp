@@ -358,6 +358,30 @@ test_j2k_cap()
   delete desc;
 }
 
+// A codestream of SOC, a COD with n data bytes (0x22) and SOD. Lcod is n + 2.
+static std::vector<byte_t>
+j2k_frame_with_cod(ui32_t n)
+{
+  std::vector<byte_t> v;
+  v.push_back(0xff); v.push_back(0x4f);
+  v.push_back(0xff); v.push_back(0x52);
+  v.push_back((byte_t)((n + 2) >> 8)); v.push_back((byte_t)(n + 2));
+  v.insert(v.end(), n, 0x22);
+  v.push_back(0xff); v.push_back(0x93);
+  return v;
+}
+
+// Runs ParseMetadataIntoDesc on the bytes of a codestream frame.
+static Result_t
+j2k_parse(const std::vector<byte_t>& v, JP2K::PictureDescriptor& desc)
+{
+  JP2K::FrameBuffer fb;
+  fb.Capacity((ui32_t)v.size());
+  memcpy(fb.Data(), &v[0], v.size());
+  fb.Size((ui32_t)v.size());
+  return JP2K::ParseMetadataIntoDesc(fb, desc);
+}
+
 static void
 test_j2k_cod()
 {
@@ -379,31 +403,55 @@ test_j2k_cod()
   check(JP2K::ParseMetadataIntoDesc(fb, *desc) == RESULT_RAW_FORMAT, "J2K COD: 43-byte COD in the codestream is rejected");
   delete desc;
 
-  // COD whose Lcod runs past the frame end (Lcod 48, 4 data bytes): rejected, no read past the frame
-  std::vector<byte_t> o;
-  o.push_back(0xff); o.push_back(0x4f);
-  o.push_back(0xff); o.push_back(0x52);
-  o.push_back(0x00); o.push_back(48);
-  o.insert(o.end(), 4, 0x22);
-  JP2K::FrameBuffer fo;
-  fo.Capacity((ui32_t)o.size());
-  memcpy(fo.Data(), &o[0], o.size());
-  fo.Size((ui32_t)o.size());
+  // a COD of exactly 42 data bytes is accepted and kept whole
+  std::vector<byte_t> f = j2k_frame_with_cod(42);
+  f[6 + 41] = 0x33;                       // last byte of the 42 data bytes
   desc = new JP2K::PictureDescriptor;
-  check(JP2K::ParseMetadataIntoDesc(fo, *desc) == RESULT_RAW_FORMAT, "J2K COD: Lcod past the frame end is rejected");
+  check(j2k_parse(f, *desc) == RESULT_OK, "J2K COD: 42-byte COD is accepted");
+  check(((const byte_t*)&desc->CodingStyleDefault)[41] == 0x33, "J2K COD: 42-byte COD is kept whole");
+  delete desc;
+
+  // Lcod 48 (46 data bytes) with 4 present: the marker reader stops at the frame end
+  std::vector<byte_t> o = j2k_frame_with_cod(46);
+  o.resize(10);
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(o, *desc) == RESULT_RAW_ESS, "J2K COD: Lcod past the frame end is rejected");
+  delete desc;
+
+  // Lcod 10 (8 data bytes) with only 4 present: only the frame-end check can reject it
+  std::vector<byte_t> q = j2k_frame_with_cod(8);
+  q.resize(10);
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(q, *desc) == RESULT_RAW_ESS, "J2K COD: 8 data bytes with 4 present is rejected");
   delete desc;
 
   // Lcod 0 wraps the data length: rejected
-  std::vector<byte_t> z;
-  z.push_back(0xff); z.push_back(0x4f);
-  z.push_back(0xff); z.push_back(0x52);
-  z.push_back(0x00); z.push_back(0);
-  JP2K::FrameBuffer fz;
-  fz.Capacity((ui32_t)z.size());
-  memcpy(fz.Data(), &z[0], z.size());
-  fz.Size((ui32_t)z.size());
+  std::vector<byte_t> z = j2k_frame_with_cod(0);
+  z[5] = 0;
   desc = new JP2K::PictureDescriptor;
-  check(JP2K::ParseMetadataIntoDesc(fz, *desc) == RESULT_RAW_FORMAT, "J2K COD: Lcod 0 is rejected");
+  check(j2k_parse(z, *desc) == RESULT_RAW_ESS, "J2K COD: Lcod 0 is rejected");
+  delete desc;
+}
+
+// Parses the capabilities of a codestream with a CAP segment holding three 16-bit Ccap values.
+static void
+test_j2k_cap_parse()
+{
+  std::vector<byte_t> v;
+  v.push_back(0xff); v.push_back(0x4f);
+  v.push_back(0xff); v.push_back(0x50);   // CAP
+  v.push_back(0x00); v.push_back(12);     // Lcap: 2 + Pcap (4) + 3 x Ccap (2 each)
+  v.push_back(0x00); v.push_back(0x00); v.push_back(0x00); v.push_back(0x07);
+  v.push_back(0x11); v.push_back(0x11);
+  v.push_back(0x22); v.push_back(0x22);
+  v.push_back(0x33); v.push_back(0x33);
+  v.push_back(0xff); v.push_back(0x93);
+
+  JP2K::PictureDescriptor* desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(v, *desc) == RESULT_OK, "J2K CAP: parse succeeds");
+  check(desc->ExtendedCapabilities.N == 3, "J2K CAP: three values kept");
+  check(desc->ExtendedCapabilities.Ccap[0] == 0x1111 && desc->ExtendedCapabilities.Ccap[1] == 0x2222
+	&& desc->ExtendedCapabilities.Ccap[2] == 0x3333, "J2K CAP: Ccap values are the 16-bit fields in order");
   delete desc;
 }
 
@@ -523,6 +571,7 @@ main(int argc, const char** argv)
   if ( ! only || strcmp(only, "j2kcap") == 0 ) test_j2k_cap();
   if ( ! only || strcmp(only, "j2kdesc") == 0 ) test_j2k_desc();
   if ( ! only || strcmp(only, "j2kcod") == 0 ) test_j2k_cod();
+  if ( ! only || strcmp(only, "j2kcapparse") == 0 ) test_j2k_cap_parse();
 #ifdef HAVE_OPENSSL
   if ( ! only || strcmp(only, "intpack") == 0 ) test_intpack();
 #endif

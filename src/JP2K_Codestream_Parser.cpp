@@ -92,6 +92,36 @@ public:
   }
 };
 
+// GetNextMarker with the frame end: each segment length is checked against end before p moves past it,
+// so a marker that runs past the frame fails here and no later case reads beyond the frame.
+static ASDCP::Result_t
+h__GetNextMarker(const byte_t*& p, const byte_t* end, ASDCP::JP2K::Marker& Marker)
+{
+  if ( end - p < 2 || p[0] != 0xff )
+    return ASDCP::RESULT_FAIL;
+
+  Marker.m_Type = (ASDCP::JP2K::Marker_t)(0xff00 | p[1]);
+  Marker.m_IsSegment = Marker.m_Type != ASDCP::JP2K::MRK_SOC && Marker.m_Type != ASDCP::JP2K::MRK_SOD
+    && Marker.m_Type != ASDCP::JP2K::MRK_EOC;
+  p += 2;
+
+  if ( ! Marker.m_IsSegment )
+    return ASDCP::RESULT_OK;
+
+  if ( end - p < 2 )
+    return ASDCP::RESULT_FAIL;
+
+  ui32_t length = ((ui32_t)p[0] << 8) | p[1];
+
+  if ( length < 2 || length - 2 > (ui32_t)(end - (p + 2)) )
+    return ASDCP::RESULT_FAIL;
+
+  Marker.m_DataSize = length - 2;
+  Marker.m_Data = p + 2;
+  p += 2 + Marker.m_DataSize;
+  return ASDCP::RESULT_OK;
+}
+
 ASDCP::Result_t
 ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDesc, byte_t* start_of_data)
 {
@@ -109,7 +139,7 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 
   while ( p < end_p && ASDCP_SUCCESS(result) )
     {
-      result = GetNextMarker(&p, NextMarker);
+      result = h__GetNextMarker(p, end_p, NextMarker);
 
       if ( ASDCP_FAILURE(result) )
 	{
@@ -155,22 +185,9 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  break;
 
 	case MRK_COD:
-	  // GetNextMarker does not check the frame end: a COD that overruns it is rejected before the copy
-	  if ( NextMarker.m_Data > end_p || NextMarker.m_DataSize > (ui32_t)(end_p - NextMarker.m_Data) )
-	    {
-	      DefaultLogSink().Error("COD length %u overruns the codestream frame\n", NextMarker.m_DataSize);
-	      return RESULT_RAW_FORMAT;
-	    }
-
 	  // a COD longer than the struct is rejected: cutting it here would make the written MXF value differ from the essence
-	  if ( NextMarker.m_DataSize > sizeof(CodingStyleDefault_t) )
-	    {
-	      DefaultLogSink().Error("COD length %u exceeds the CodingStyleDefault struct (%lu bytes)\n",
-				     NextMarker.m_DataSize, (unsigned long)sizeof(CodingStyleDefault_t));
-	      return RESULT_RAW_FORMAT;
-	    }
-
-	  JP2K::CopyCodingStyleDefault(PDesc.CodingStyleDefault, NextMarker.m_Data, NextMarker.m_DataSize);
+	  if ( ! JP2K::CopyCodingStyleDefault(PDesc.CodingStyleDefault, NextMarker.m_Data, NextMarker.m_DataSize) )
+	    return RESULT_RAW_FORMAT;
 	  break;
 
 	case MRK_QCD:
@@ -178,7 +195,7 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 
 	  if ( NextMarker.m_DataSize < 3 ) // ( Sqcd = 8 bits, SPqcd = 8 bits ) == 2 bytes, error if not greater
 	    {
-	      DefaultLogSink().Error("No quantization signaled. QCD size=%s.\n", NextMarker.m_DataSize);
+	      DefaultLogSink().Error("No quantization signaled. QCD size=%u.\n", NextMarker.m_DataSize);
 	      return RESULT_RAW_FORMAT;
 	    }
 	  
@@ -200,10 +217,10 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 
 			PDesc.ExtendedCapabilities.N = 0;
 
-			// at most MaxCapabilities values, each read inside the frame (ccap(i) reads 2 bytes at m_Data + 4 * i)
-			for (i32_t i = 0; i < CAP_.N() && i < JP2K::MaxCapabilities && NextMarker.m_Data + 4 * i + 2 <= end_p; i++) {
+			// at most MaxCapabilities values; ccap is 1-based, and N() counts the 16-bit values inside the segment
+			for (i32_t i = 0; i < CAP_.N() && i < JP2K::MaxCapabilities; i++) {
 
-				PDesc.ExtendedCapabilities.Ccap[i] = CAP_.ccap(i);
+				PDesc.ExtendedCapabilities.Ccap[i] = CAP_.ccap(i + 1);
 				PDesc.ExtendedCapabilities.N = i + 1;
 
 			}

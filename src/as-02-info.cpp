@@ -267,6 +267,11 @@ class MyPictureDescriptor : public JP2K::PictureDescriptor
       {
 	DefaultLogSink().Error("JPEG2000PictureSubDescriptor not found.\n");
       }
+    else
+      {
+	const Kumu::ByteString& cs = m_JP2KSubDescriptor->CodingStyleDefault.const_get();
+	JP2K::CopyCodingStyleDefault(CodingStyleDefault, cs.RoData(), cs.Length());
+      }
 
     std::list<InterchangeObject*> ObjectList;
     Reader.OP1aHeader().GetMDObjectsByType(DefaultCompositeDict().ul(MDD_Track), ObjectList);
@@ -331,26 +336,21 @@ class MyPictureDescriptor : public JP2K::PictureDescriptor
 	  }
 
 	//
-	JP2K::CodingStyleDefault_t coding_style_default;
-
-	const Kumu::ByteString& cs = m_JP2KSubDescriptor->CodingStyleDefault.const_get();
-	JP2K::CopyCodingStyleDefault(coding_style_default, cs.RoData(), cs.Length());
-
-	fprintf(stream, "               Scod: %hhu\n", coding_style_default.Scod);
-	fprintf(stream, "   ProgressionOrder: %hhu\n", coding_style_default.SGcod.ProgressionOrder);
+	fprintf(stream, "               Scod: %hhu\n", CodingStyleDefault.Scod);
+	fprintf(stream, "   ProgressionOrder: %hhu\n", CodingStyleDefault.SGcod.ProgressionOrder);
 	fprintf(stream, "     NumberOfLayers: %hd\n",
-		KM_i16_BE(Kumu::cp2i<ui16_t>(coding_style_default.SGcod.NumberOfLayers)));
+		KM_i16_BE(Kumu::cp2i<ui16_t>(CodingStyleDefault.SGcod.NumberOfLayers)));
     
-	fprintf(stream, " MultiCompTransform: %hhu\n", coding_style_default.SGcod.MultiCompTransform);
-	fprintf(stream, "DecompositionLevels: %hhu\n", coding_style_default.SPcod.DecompositionLevels);
-	fprintf(stream, "     CodeblockWidth: %hhu\n", coding_style_default.SPcod.CodeblockWidth);
-	fprintf(stream, "    CodeblockHeight: %hhu\n", coding_style_default.SPcod.CodeblockHeight);
-	fprintf(stream, "     CodeblockStyle: %hhu\n", coding_style_default.SPcod.CodeblockStyle);
-	fprintf(stream, "     Transformation: %hhu\n", coding_style_default.SPcod.Transformation);
+	fprintf(stream, " MultiCompTransform: %hhu\n", CodingStyleDefault.SGcod.MultiCompTransform);
+	fprintf(stream, "DecompositionLevels: %hhu\n", CodingStyleDefault.SPcod.DecompositionLevels);
+	fprintf(stream, "     CodeblockWidth: %hhu\n", CodingStyleDefault.SPcod.CodeblockWidth);
+	fprintf(stream, "    CodeblockHeight: %hhu\n", CodingStyleDefault.SPcod.CodeblockHeight);
+	fprintf(stream, "     CodeblockStyle: %hhu\n", CodingStyleDefault.SPcod.CodeblockStyle);
+	fprintf(stream, "     Transformation: %hhu\n", CodingStyleDefault.SPcod.Transformation);
     
 	ui32_t precinct_set_size = 0;
 
-	for ( int i = 0; i < JP2K::MaxPrecincts && coding_style_default.SPcod.PrecinctSize[i] != 0; ++i )
+	for ( int i = 0; i < JP2K::MaxPrecincts && CodingStyleDefault.SPcod.PrecinctSize[i] != 0; ++i )
 	  {
 	    ++precinct_set_size;
 	  }
@@ -360,8 +360,8 @@ class MyPictureDescriptor : public JP2K::PictureDescriptor
 
 	for ( unsigned int i = 0; i < precinct_set_size && i < JP2K::MaxPrecincts; i++ )
 	  fprintf(stream, "    %d: %d x %d\n", i + 1,
-		  s_exp_lookup[coding_style_default.SPcod.PrecinctSize[i]&0x0f],
-		  s_exp_lookup[(coding_style_default.SPcod.PrecinctSize[i]>>4)&0x0f]
+		  s_exp_lookup[CodingStyleDefault.SPcod.PrecinctSize[i]&0x0f],
+		  s_exp_lookup[(CodingStyleDefault.SPcod.PrecinctSize[i]>>4)&0x0f]
 		  );
       }
   }
