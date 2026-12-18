@@ -119,7 +119,7 @@ public:
   static void AsBasicType(const byte_t *buf, real32_t &value);
   static void AsBasicType(const byte_t *buf, real64_t &value);
   static void AsBox2i(const byte_t *buf, box2i &value);
-  static void AsChlist(const byte_t *buf, ui32_t size, chlist &value);
+  static bool AsChlist(const byte_t *buf, ui32_t size, chlist &value);
   static void AsChromaticities(const byte_t *buf, chromaticities &value);
   static void AsKeycode(const byte_t *buf, keycode &value);
   static void AsRational(const byte_t *buf, ASDCP::Rational &value);

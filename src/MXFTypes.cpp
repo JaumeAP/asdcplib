@@ -832,7 +832,8 @@ ASDCP::MXF::J2KExtendedCapabilitiesType::Unarchive(Kumu::MemIOReader* Reader) {
         return false;
     }
 
-  return true;
+  // EncodeString and JP2K::ExtendedCapabilities_t hold at most MaxCapabilities values
+  return Ccap.size() <= JP2K::MaxCapabilities;
 }
 
 //

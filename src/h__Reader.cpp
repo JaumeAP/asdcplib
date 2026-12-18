@@ -375,6 +375,12 @@ ASDCP::Read_EKLV_Packet(Kumu::IFileReader& File, const ASDCP::Dictionary& Dict,
 	  return RESULT_FORMAT;
 	}
 
+#ifdef HAVE_OPENSSL
+      // decrypting without the HMAC test reads only the ESV, so a short integrity pack is accepted, as upstream does
+      if ( Ctx && HMAC == 0 && (ui64_t)(end_p - ess_p) < tmp_len )
+	tmp_len = esv_length;
+#endif
+
       if ( (ui64_t)(end_p - ess_p) < tmp_len )
 	{
 	  DefaultLogSink().Error("Frame length is larger than EKLV packet length.\n");

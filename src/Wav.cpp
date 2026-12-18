@@ -574,11 +574,17 @@ ASDCP::RF64::SimpleRF64Header::ReadFromBuffer(const byte_t* buf, ui32_t buf_len,
     ui32_t ds64_len = KM_i32_LE(Kumu::cp2i<ui32_t>(p)); p += sizeof(ui32_t);
     ui64_t RIFF_len = ((tmp_len == MAX_RIFF_LEN) ? KM_i64_LE(Kumu::cp2i<ui64_t>(p)) : tmp_len); p += 8;
     data_len = KM_i64_LE(Kumu::cp2i<ui64_t>(p)); p += sizeof(ui64_t);
+    if ( ds64_len < 16 || ds64_len - 16 > (ui64_t)(end_p - p) )
+    {
+        DefaultLogSink().Error("Bad ds64 chunk size: %u\n", ds64_len);
+        return RESULT_RAW_FORMAT;
+    }
+
     p += (ds64_len - 16); // skip rest of ds64 chunk
 
     fourcc test_fcc;
 
-    while ( p < end_p )
+    while ( end_p - p >= 8 ) // a chunk header is 8 bytes
     {
         test_fcc = fourcc(p); p += 4;
         ui32_t chunk_size = KM_i32_LE(Kumu::cp2i<ui32_t>(p)); p += sizeof(ui32_t);
@@ -602,6 +608,12 @@ ASDCP::RF64::SimpleRF64Header::ReadFromBuffer(const byte_t* buf, ui32_t buf_len,
 
         if ( test_fcc == Wav::FCC_fmt_ )
         {
+            if ( chunk_size < 16 || end_p - p < 16 )
+            {
+                DefaultLogSink().Error("fmt chunk too short: %u\n", chunk_size);
+                return RESULT_RAW_FORMAT;
+            }
+
             ui16_t format = KM_i16_LE(Kumu::cp2i<ui16_t>(p)); p += sizeof(ui16_t);
 
             if ( format != Wav::ASDCP_WAVE_FORMAT_PCM && format != Wav::ASDCP_WAVE_FORMAT_EXTENSIBLE )
@@ -615,12 +627,13 @@ ASDCP::RF64::SimpleRF64Header::ReadFromBuffer(const byte_t* buf, ui32_t buf_len,
             avgbps = KM_i32_LE(Kumu::cp2i<ui32_t>(p)); p += 4;
             blockalign = KM_i16_LE(Kumu::cp2i<ui16_t>(p)); p += 2;
             bitspersample = KM_i16_LE(Kumu::cp2i<ui16_t>(p)); p += 2;
-            p += chunk_size - 16; // 16 is the number of bytes read in this block
+            chunk_size -= 16; // 16 is the number of bytes read in this block
         }
-        else
-        {
-            p += chunk_size;
-        }
+
+        if ( chunk_size > (ui64_t)(end_p - p) )
+            break; // the next chunk starts past the buffer
+
+        p += chunk_size;
     }
 
     if ( *data_start == 0 ) // can't have no data!

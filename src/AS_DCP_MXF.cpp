@@ -657,11 +657,15 @@ ASDCP::IntegrityPack::TestValues(const ASDCP::FrameBuffer& FB, const byte_t* Ass
   ASDCP_TEST_NULL(AssetID);
   ASDCP_TEST_NULL(HMAC);
 
+  if ( FB.Size() < klv_intpack_size )
+        return RESULT_HMACFAIL;
+
   // find the start of the intpack
   byte_t* p = (byte_t*)FB.RoData() + ( FB.Size() - klv_intpack_size );
+  const byte_t* end_p = FB.RoData() + FB.Size(); // a BER longer than 4 bytes shifts the values toward it
 
   // test the AssetID length
-  if ( ! Kumu::read_test_BER(&p, UUIDlen) )
+  if ( ! Kumu::read_test_BER(&p, UUIDlen) || end_p - p < UUIDlen )
         return RESULT_HMACFAIL;
 
   // test the AssetID
@@ -673,7 +677,7 @@ ASDCP::IntegrityPack::TestValues(const ASDCP::FrameBuffer& FB, const byte_t* Ass
   p += UUIDlen;
   
   // test the sequence length
-  if ( ! Kumu::read_test_BER(&p, sizeof(ui64_t)) )
+  if ( ! Kumu::read_test_BER(&p, sizeof(ui64_t)) || end_p - p < (ptrdiff_t)sizeof(ui64_t) )
         return RESULT_HMACFAIL;
 
   ui32_t test_sequence = (ui32_t)KM_i64_BE(Kumu::cp2i<ui64_t>(p));
@@ -688,7 +692,7 @@ ASDCP::IntegrityPack::TestValues(const ASDCP::FrameBuffer& FB, const byte_t* Ass
   p += sizeof(ui64_t);
 
   // test the HMAC length
-  if ( ! Kumu::read_test_BER(&p, HMAC_SIZE) )
+  if ( ! Kumu::read_test_BER(&p, HMAC_SIZE) || end_p - p < HMAC_SIZE )
         return RESULT_HMACFAIL;
 
   // test the HMAC

@@ -33,15 +33,22 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   1. EKLV packet shorter than its fixed fields: rejected without reading past
      the packet (an ASan build shows the old over-read).
   2. EKLV packet whose PlaintextOffset is larger than its SourceLength: rejected.
+     An HMAC file without integrity pack decrypted without the HMAC test passes
+     the length check, as in upstream.
   3. OpenEXR stringvector attribute: int32 length, then the bytes, per string.
   4. AIFF SSND chunk whose offset points past the chunk: rejected.
   5. WAV fmt chunk cut short by the end of the buffer: rejected (an ASan build
      shows the old over-read).
-  6. ACES header attribute whose size runs past the frame: rejected (same).
+     The same in an RF64 header.
+  6. ACES header attribute whose size runs past the frame, a header with no
+     attribute, and a channel list cut inside an entry: rejected (same).
   7. JPEG 2000 CAP marker announcing more than MaxCapabilities values, and an
      MXF JPEG 2000 sub-descriptor with more Ccap values than that: at most
      MaxCapabilities are kept, or the descriptor is rejected (an ASan build
-     shows the old writes past Ccap).
+     shows the old writes past Ccap). Sub-descriptor J2KProfile and
+     QuantizationDefault values longer than the picture descriptor's fields,
+     and a serialized J2KExtendedCapabilities over MaxCapabilities: rejected.
+  8. Integrity pack whose BER lengths push the HMAC past the frame: rejected.
 */
 
 #include "AS_DCP_internal.h"
@@ -129,11 +136,13 @@ eklv_value(const byte_t* context_id, const byte_t* essence_ul, ui32_t plaintext_
 }
 
 static Result_t
-read_eklv(const std::vector<byte_t>& value, ui32_t packet_length, FrameBuffer& CtFrameBuf)
+read_eklv(const std::vector<byte_t>& value, ui32_t packet_length, FrameBuffer& CtFrameBuf,
+	  AESDecContext* Ctx = 0, bool uses_hmac = false)
 {
   const Dictionary& Dict = DefaultSMPTEDict();
   WriterInfo Info;
   Info.EncryptedEssence = true;
+  Info.UsesHMAC = uses_hmac;
   memset(Info.ContextID, 0x11, UUIDlen);
 
   std::vector<byte_t> file(Dict.ul(MDD_CryptEssence), Dict.ul(MDD_CryptEssence) + SMPTE_UL_LENGTH);
@@ -145,7 +154,7 @@ read_eklv(const std::vector<byte_t>& value, ui32_t packet_length, FrameBuffer& C
   FrameBuffer FrameBuf;
   FrameBuf.Capacity(1024);
   return Read_EKLV_Packet(reader, Dict, Info, last_position, CtFrameBuf, 0, 1, FrameBuf,
-			  Dict.ul(MDD_WAVEssence), 0, 0);
+			  Dict.ul(MDD_WAVEssence), Ctx, 0);
 }
 
 static void
@@ -168,6 +177,16 @@ test_eklv()
   std::vector<byte_t> bad = eklv_value(context_id, Dict.ul(MDD_WAVEssence), 32, 16);
   FrameBuffer ct2;
   check(read_eklv(bad, (ui32_t)bad.size(), ct2) == RESULT_FORMAT, "EKLV: PlaintextOffset > SourceLength is rejected");
+
+  // HMAC file, no integrity pack, decrypted without the HMAC test: upstream decrypts it, so the
+  // length check passes (the made-up ESV then fails its check value, not the length)
+  byte_t key[KeyLen];
+  memset(key, 0x55, KeyLen);
+  AESDecContext ctx;
+  ctx.InitKey(key);
+  FrameBuffer ct3;
+  check(read_eklv(good, (ui32_t)good.size(), ct3, &ctx, true) == RESULT_CHECKFAIL,
+	"EKLV: decrypting without the HMAC test does not need the integrity pack");
 }
 
 static void
@@ -244,6 +263,23 @@ test_wav()
   ui32_t data_start = 0;
   check(ASDCP_FAILURE(header.ReadFromBuffer(buf, (ui32_t)v.size(), &data_start)), "WAV: short fmt chunk is rejected");
   delete [] buf;
+
+  // the same cut-off fmt chunk in an RF64 header of exactly SIMPLE_RF64_HEADER_LEN bytes
+  std::vector<byte_t> r;
+  put_fcc(r, "RF64"); put_le32(r, 0xffffffff); put_fcc(r, "WAVE");
+  put_fcc(r, "ds64"); put_le32(r, 28);
+  r.insert(r.end(), 28, 0);              // RIFF size, data size, sample count, table length
+  put_fcc(r, "JUNK"); put_le32(r, 12); r.insert(r.end(), 12, 0);
+  put_fcc(r, "fmt "); put_le32(r, 16);
+  r.push_back(1); r.push_back(0);        // PCM
+  r.push_back(2); r.push_back(0);        // channels
+  r.push_back(0x80); r.push_back(0xbb);  // the buffer ends inside the sample rate
+
+  byte_t* rbuf = new byte_t[r.size()];
+  memcpy(rbuf, &r[0], r.size());
+  RF64::SimpleRF64Header rheader;
+  check(ASDCP_FAILURE(rheader.ReadFromBuffer(rbuf, (ui32_t)r.size(), &data_start)), "RF64: short fmt chunk is rejected");
+  delete [] rbuf;
 }
 
 static void
@@ -264,6 +300,32 @@ test_aces()
   fb.Size((ui32_t)v.size());
   AS_02::ACES::PictureDescriptor desc;
   check(ASDCP_FAILURE(AS_02::ACES::ParseMetadataIntoDesc(fb, desc)), "ACES: attribute past the frame is rejected");
+
+  // a header with no attribute: only the end-of-header byte
+  std::vector<byte_t> e(AS_02::ACES::Magic, AS_02::ACES::Magic + 4);
+  e.insert(e.end(), AS_02::ACES::Version_short, AS_02::ACES::Version_short + 4);
+  e.push_back(0);
+  AS_02::ACES::FrameBuffer efb;
+  efb.Capacity((ui32_t)e.size());
+  memcpy(efb.Data(), &e[0], e.size());
+  efb.Size((ui32_t)e.size());
+  check(ASDCP_FAILURE(AS_02::ACES::ParseMetadataIntoDesc(efb, desc)), "ACES: header with no attribute is rejected");
+
+  // a channel list whose entry stops after 8 of its 16 bytes
+  std::vector<byte_t> c(AS_02::ACES::Magic, AS_02::ACES::Magic + 4);
+  c.insert(c.end(), AS_02::ACES::Version_short, AS_02::ACES::Version_short + 4);
+  c.insert(c.end(), name, name + sizeof(name));
+  c.insert(c.end(), type, type + sizeof(type));
+  put_le32(c, 10);
+  c.push_back('R'); c.push_back(0);
+  c.insert(c.end(), 8, 0);
+  c.push_back(0);                        // end of header
+  AS_02::ACES::FrameBuffer cfb;
+  cfb.Capacity((ui32_t)c.size());
+  memcpy(cfb.Data(), &c[0], c.size());
+  cfb.Size((ui32_t)c.size());
+  AS_02::ACES::PictureDescriptor cdesc;
+  check(ASDCP_FAILURE(AS_02::ACES::ParseMetadataIntoDesc(cfb, cdesc)), "ACES: short channel list is rejected");
 }
 
 static void
@@ -305,10 +367,63 @@ test_j2k_desc()
   JP2K::PictureDescriptor* pdesc = new JP2K::PictureDescriptor;
   check(MD_to_JP2K_PDesc(essence, sub, ASDCP::Rational(24, 1), ASDCP::Rational(24, 1), *pdesc) == RESULT_FORMAT,
 	"J2K descriptor: more than MaxCapabilities Ccap values is rejected");
+
+  // more J2KProfile values than Pprf[MaxPRFN] holds
+  MXF::JPEG2000PictureSubDescriptor prf(dict);
+  for ( int i = 0; i < JP2K::MaxPRFN + 1; ++i )
+    prf.J2KProfile.get().push_back(Kumu::ArchivableUi16(1));
+  prf.J2KProfile.set_has_value(true);
+  check(MD_to_JP2K_PDesc(essence, prf, ASDCP::Rational(24, 1), ASDCP::Rational(24, 1), *pdesc) == RESULT_FORMAT,
+	"J2K descriptor: more than MaxPRFN J2KProfile values is rejected");
+
+  // a QuantizationDefault longer than QuantizationDefault_t
+  MXF::JPEG2000PictureSubDescriptor qcd(dict);
+  qcd.QuantizationDefault.get().Capacity(2 + JP2K::MaxDefaults);
+  qcd.QuantizationDefault.get().Set(std::vector<byte_t>(2 + JP2K::MaxDefaults, 0x22).data(), 2 + JP2K::MaxDefaults);
+  qcd.QuantizationDefault.set_has_value(true);
+  check(MD_to_JP2K_PDesc(essence, qcd, ASDCP::Rational(24, 1), ASDCP::Rational(24, 1), *pdesc) == RESULT_FORMAT,
+	"J2K descriptor: QuantizationDefault longer than the picture descriptor is rejected");
   delete pdesc;
+
+  // a serialized J2KExtendedCapabilities with more Ccap values than EncodeString's buffer holds
+  MXF::J2KExtendedCapabilitiesType caps;
+  for ( int i = 0; i < 40; ++i )
+    caps.Ccap.push_back(Kumu::ArchivableUi16(1));
+  byte_t buf[256];
+  Kumu::MemIOWriter writer(buf, sizeof(buf));
+  check(caps.Archive(&writer), "J2K capabilities: archived");
+  Kumu::MemIOReader reader(buf, writer.Length());
+  MXF::J2KExtendedCapabilitiesType read_caps;
+  check( ! read_caps.Unarchive(&reader), "J2K capabilities: more than MaxCapabilities Ccap values is rejected");
 }
 
-// with an argument (eklv, stringvector, aiff, wav, aces, j2kcap, j2kdesc) runs only that test
+static void
+test_intpack()
+{
+  // integrity pack whose 9-byte BER lengths push the HMAC past the end of the frame
+  std::vector<byte_t> v;
+  v.push_back(0x88); put_be64(v, UUIDlen);
+  v.insert(v.end(), UUIDlen, 0x33);          // AssetID
+  v.push_back(0x88); put_be64(v, 8);
+  put_be64(v, 7);                            // sequence
+  v.push_back(0x88); put_be64(v, HMAC_SIZE);
+  v.resize(klv_intpack_size, 0x44);
+
+  FrameBuffer fb;
+  fb.Capacity((ui32_t)v.size());
+  memcpy(fb.Data(), &v[0], v.size());
+  fb.Size((ui32_t)v.size());
+
+  byte_t key[KeyLen], asset_id[UUIDlen];
+  memset(key, 0x55, KeyLen);
+  memset(asset_id, 0x33, UUIDlen);
+  HMACContext hmac;
+  hmac.InitKey(key, LS_MXF_SMPTE);
+  IntegrityPack pack;
+  check(pack.TestValues(fb, asset_id, 7, &hmac) == RESULT_HMACFAIL, "Integrity pack: HMAC past the frame is rejected");
+}
+
+// with an argument (eklv, stringvector, aiff, wav, aces, j2kcap, j2kdesc, intpack) runs only that test
 int
 main(int argc, const char** argv)
 {
@@ -320,6 +435,7 @@ main(int argc, const char** argv)
   if ( ! only || strcmp(only, "aces") == 0 ) test_aces();
   if ( ! only || strcmp(only, "j2kcap") == 0 ) test_j2k_cap();
   if ( ! only || strcmp(only, "j2kdesc") == 0 ) test_j2k_desc();
+  if ( ! only || strcmp(only, "intpack") == 0 ) test_intpack();
 
   if ( s_failures )
     {

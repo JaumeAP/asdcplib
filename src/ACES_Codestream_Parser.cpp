@@ -65,6 +65,9 @@ AS_02::Result_t AS_02::ACES::ParseMetadataIntoDesc(const FrameBuffer &FB, Pictur
     q += size;
   }
 
+  // OpenEXR requires attributes; GetNextAttribute would scan past an empty header's end.
+  if(*p == 0x00) { DefaultLogSink().Error("ACES header has no attributes.\n"); return RESULT_FAIL; }
+
   NextAttribute.Move(p);
 
   while(p < end_p && ASDCP_SUCCESS(result)) {

@@ -431,6 +431,18 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
       DefaultLogSink().Warn("Unexpected PictureComponentSizing size: %u, should be 17.\n", tmp_size);
     }
 
+  // The fixed-size PDesc fields below are filled from file data: reject lengths that do not fit.
+  if ( EssenceSubDescriptor.CodingStyleDefault.const_get().Length() > sizeof(CodingStyleDefault_t)
+       || EssenceSubDescriptor.QuantizationDefault.const_get().Length() > 1 + JP2K::MaxDefaults
+       || ( ! EssenceSubDescriptor.J2KProfile.empty()
+	    && EssenceSubDescriptor.J2KProfile.const_get().size() > JP2K::MaxPRFN )
+       || ( ! EssenceSubDescriptor.J2KCorrespondingProfile.empty()
+	    && EssenceSubDescriptor.J2KCorrespondingProfile.const_get().size() > JP2K::MaxCPFN ) )
+    {
+      DefaultLogSink().Error("JPEG2000PictureSubDescriptor value too long for the picture descriptor\n");
+      return RESULT_FORMAT;
+    }
+
   // CodingStyleDefault
   memset(&PDesc.CodingStyleDefault, 0, sizeof(CodingStyleDefault_t));
   memcpy(&PDesc.CodingStyleDefault,

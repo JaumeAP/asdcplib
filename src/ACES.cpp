@@ -262,8 +262,7 @@ AS_02::Result_t AS_02::ACES::Attribute::GetValueAsBox2i(box2i &value) const
 AS_02::Result_t AS_02::ACES::Attribute::GetValueAsChlist(chlist &value) const
 {
 
-  ACESDataAccessor::AsChlist(mpValue, mValueSize, value);
-  return RESULT_OK;
+  return ACESDataAccessor::AsChlist(mpValue, mValueSize, value) ? RESULT_OK : RESULT_FAIL;
 }
 
 AS_02::Result_t AS_02::ACES::Attribute::GetValueAsChromaticities(chromaticities &value) const
@@ -426,7 +425,7 @@ void AS_02::ACES::ACESDataAccessor::AsBox2i(const byte_t *buf, box2i &value)
   value.yMax = KM_i32_LE(Kumu::cp2i<i32_t>(buf + 12));
 }
 
-void AS_02::ACES::ACESDataAccessor::AsChlist(const byte_t *buf, ui32_t size, chlist &value)
+bool AS_02::ACES::ACESDataAccessor::AsChlist(const byte_t *buf, ui32_t size, chlist &value)
 {
 
   const byte_t *end = buf + size;
@@ -437,17 +436,17 @@ void AS_02::ACES::ACESDataAccessor::AsChlist(const byte_t *buf, ui32_t size, chl
     if(buf - ptmp < 1)
     {
        Kumu::DefaultLogSink().Error("Size of name == 0 Bytes\n");
-       return;
+       return false;
     }
     else if(buf - ptmp > 255)
     {
        Kumu::DefaultLogSink().Error("Size of name > 255 Bytes\n");
-       return;
+       return false;
     }
     if(end - buf < 17)
     {
        Kumu::DefaultLogSink().Error("Channel entry runs past the attribute\n");
-       return;
+       return false;
     }
     channel ch;
     ch.name.assign((const char*)ptmp, buf - ptmp); // We don't want the Null termination.
@@ -462,6 +461,7 @@ void AS_02::ACES::ACESDataAccessor::AsChlist(const byte_t *buf, ui32_t size, chl
     buf += 4;
     value.push_back(ch);
   }
+  return true;
 }
 
 void AS_02::ACES::ACESDataAccessor::AsChromaticities(const byte_t *buf, chromaticities &value)
