@@ -822,11 +822,6 @@ ASDCP::MXF::J2KExtendedCapabilitiesType::Archive(Kumu::MemIOWriter* Writer) cons
 //
 bool
 ASDCP::MXF::J2KExtendedCapabilitiesType::Unarchive(Kumu::MemIOReader* Reader) {
-  if ( ! Reader->ReadUi32BE(&Pcap) )
-    {
-      return false;
-    }
-
   return Reader->ReadUi32BE(&Pcap) && Ccap.Unarchive(Reader);
 }
 

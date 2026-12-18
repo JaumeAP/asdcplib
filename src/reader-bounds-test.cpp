@@ -30,6 +30,9 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
     \version $Id$
     \brief   Readers stay inside the bytes they were given.
 
+  The cases check return values and written bytes. Overflows of the old code
+  are only visible under AddressSanitizer or UBSan (build with -fsanitize=address,undefined).
+
   1. EKLV packet shorter than its fixed fields: rejected without reading past
      the packet (an ASan build shows the old over-read).
   2. EKLV packet whose PlaintextOffset is larger than its SourceLength: rejected.
@@ -410,6 +413,13 @@ test_j2k_desc()
   caps.Pcap = 0x00020000;                // EncodeString writes nothing unless Pcap is set
   for ( int i = 0; i < 40; ++i )
     caps.Ccap.push_back(Kumu::ArchivableUi16(1));
+  byte_t buf[256];
+  Kumu::MemIOWriter writer(buf, sizeof(buf));
+  check(caps.Archive(&writer), "J2K capabilities: archived");
+  Kumu::MemIOReader reader(buf, writer.Length());
+  MXF::J2KExtendedCapabilitiesType read_caps;
+  check(read_caps.Unarchive(&reader) && read_caps.Pcap == 0x00020000 && read_caps.Ccap.size() == 40,
+	"J2K capabilities: round trip keeps Pcap and all 40 values");
   char caps_str[128];
   caps.EncodeString(caps_str, sizeof(caps_str)); // 32 entries of "01." fit in the 96-byte string
   check(strlen(caps_str) == 95, "J2K capabilities: EncodeString writes at most MaxCapabilities values");

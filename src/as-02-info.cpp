@@ -334,7 +334,10 @@ class MyPictureDescriptor : public JP2K::PictureDescriptor
 	JP2K::CodingStyleDefault_t coding_style_default;
 	memset(&coding_style_default, 0, sizeof(coding_style_default));
 
-	// no reject here: this path does not check the length, so copy no more than the struct holds
+	// same policy as MD_to_JP2K_PDesc: copy no more than the struct holds, and log the cut
+	if ( m_JP2KSubDescriptor->CodingStyleDefault.const_get().Length() > sizeof(coding_style_default) )
+	  DefaultLogSink().Warn("CodingStyleDefault is %u bytes, the picture descriptor keeps %u\n",
+				m_JP2KSubDescriptor->CodingStyleDefault.const_get().Length(), (ui32_t)sizeof(coding_style_default));
 	memcpy(&coding_style_default,
 	       m_JP2KSubDescriptor->CodingStyleDefault.const_get().RoData(),
 	       std::min<ui32_t>(m_JP2KSubDescriptor->CodingStyleDefault.const_get().Length(), sizeof(coding_style_default)));
