@@ -313,14 +313,14 @@ path_test_SOURCES = path-test.cpp
 path_test_LDADD = libkumu.la
 
 fips_186_rng_test_SOURCES = fips-186-rng-test.cpp
-fips_186_rng_test_LDADD = libasdcp.la
+fips_186_rng_test_LDADD = libasdcp.la libkumu.la
 
 asdcp_version_SOURCES = asdcp-version.cpp
 asdcp_version_LDADD = libkumu.la 
 
 if DEV_HEADERS
 nodist_tt_xform_SOURCES = tt-xform.cpp TimedText_Transform.h
-tt_xform_LDADD = libasdcp.la
+tt_xform_LDADD = libasdcp.la libkumu.la
 endif
 
 
