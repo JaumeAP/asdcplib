@@ -29,14 +29,23 @@ Only from this repository. A new library version is a new tag and a new release;
 
 ## Build rules (follow upstream)
 
+- CMake (alternative, `README.cmake`): on macOS with the dependencies in `~/.local`, `cmake -DCMAKE_PREFIX_PATH=$HOME/.local -S . -B <build>`, then `cmake --build <build>` and `ctest`. Verified: default, `WITHOUT_SSL=ON` (2 tests) and `WITHOUT_XML=ON`. `src/CMakeLists.txt` adds `-framework CoreFoundation -framework CoreServices` to `libkumu` on Apple because static Xerces-C needs them. No `-D` flag for the library paths is needed.
+
 - Upstream builds with autotools; CMake is the alternative (`README.md`, `README.cmake`). Its CI (`.gitlab-ci.yml`) runs `autoreconf -if`, then `./configure --enable-as-02 --enable-dev-headers --with-xerces`, then `make`, with the system compiler, on Ubuntu runners that already have OpenSSL and Xerces-C installed; it also passes `--prefix=/opt/cinecert CPPFLAGS=-I/opt/cinecert/include LDFLAGS=-L/opt/cinecert/lib`.
+
 - This fork uses the same options. On macOS there is no system OpenSSL or Xerces-C, so both come from `~/.local` and are linked statically, so the library works without them on the target machine:
   `autoreconf -if`, then `./configure --enable-as-02 --enable-dev-headers --with-xerces=$HOME/.local --with-openssl=$HOME/.local LIBS="-framework CoreServices"`, then `make`, all with `MACOSX_DEPLOYMENT_TARGET` exported and set to the `minos` of the dependencies (`otool -l ~/.local/lib/libcrypto.a | grep minos`). Without it libtool assumes macOS 10.0 and links with the deprecated `-bind_at_load`.
+
 - Dependencies in `~/.local`, at their latest release when a version is built (the versions each release links are on its line above): OpenSSL (`libcrypto.a`, `libssl.a`) and Xerces-C (`libxerces-c.a`, built with `--disable-shared --enable-static --disable-network`, macOS Unicode transcoder). Xerces-C needs `-framework CoreServices`. Autotools (autoconf, automake, libtool) are also the latest, in `~/.local`.
+
 - Compiler: Apple clang from Xcode (the `g++` driver), default flags (`-g -O2`), no extra standard or warning flags. Target: macOS arm64.
+
 - Warnings: the build has none of its own. Two remain from GNU libtool itself (`ltmain.sh`), not from asdcplib: the `-single_module` probe during configure and `-dylib_file` when linking against a library of the build tree; `make install DESTDIR=...` also prints libtool's relinking notes. A new warning is fixed, not ignored.
+
 - `make check` runs every test. `tt-xform`, whose `tt-xform.cpp` is not in the repository, is built only when that file exists (`HAVE_TT_XFORM` in `configure.ac`).
+
 - Media test fixtures: CineCert's `DCPd1-M1` material is not distributed, so `tests/` holds small generated equivalents with the same names; `tests/make-fixtures.py` describes and regenerates them (Python and ffmpeg with libopenjpeg). The scripts compare the extracted files byte for byte with them; `fixture-mxf-test` wraps the WAV and MPEG-2 fixtures and checks the element keys, lengths and values against ST 379-1, ST 381-1 and ST 382.
+
 - Version: `AC_INIT` in `configure.ac`; CMake reads it from there.
 
 ## Fork changes (not in upstream)

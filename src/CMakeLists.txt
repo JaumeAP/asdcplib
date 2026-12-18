@@ -127,6 +127,10 @@ endif()
 
 if (HAVE_XERCES_C)
 	target_link_libraries(libkumu debug "${XercescppLib_Debug_PATH}" optimized "${XercescppLib_PATH}")
+	# static Xerces-C on macOS uses CoreFoundation for its Unicode transcoder
+	if (APPLE)
+		target_link_libraries(libkumu "-framework CoreFoundation" "-framework CoreServices")
+	endif()
 endif()
 
 set_target_properties(libkumu PROPERTIES PREFIX "" VERSION ${VERSION_STRING} SOVERSION ${VERSION_MAJOR})
