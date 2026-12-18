@@ -456,7 +456,6 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
       return RESULT_FORMAT;
     }
 
-  // CodingStyleDefault: a legal 43-byte value loses its last byte (see CopyCodingStyleDefault)
   CopyCodingStyleDefault(PDesc.CodingStyleDefault, EssenceSubDescriptor.CodingStyleDefault.const_get());
 
   // QuantizationDefault

@@ -423,6 +423,7 @@ test_j2k_desc()
   check(memcmp(buf, wire_head, sizeof(wire_head)) == 0, "J2K capabilities: archived header bytes");
   check(read_caps.Unarchive(&reader) && read_caps.Pcap == 0x00020000 && read_caps.Ccap.size() == 40,
 	"J2K capabilities: round trip keeps Pcap and the count");
+  // the count is asserted above; this loop only compares the values it finds
   bool values_ok = true;
   for ( size_t i = 0; values_ok && i < read_caps.Ccap.size(); ++i )
     values_ok = read_caps.Ccap[i].value == ui16_t(i + 1);

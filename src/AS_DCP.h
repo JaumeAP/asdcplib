@@ -1102,9 +1102,10 @@ namespace ASDCP {
 	ui8_t  SPqcdLength;
       };
 
-      // Zeroes dst, then copies the file's CodingStyleDefault into it. The cut is to
-      // sizeof(CodingStyleDefault_t) = 42 bytes, so a legal 43-byte value loses its last byte;
-      // a longer value is logged.
+      // Zeroes dst, then copies the file's CodingStyleDefault into it.
+      // shortcut: CodingStyleDefault cut to sizeof(CodingStyleDefault_t) = 42 bytes, so a legal 43-byte
+      // value (NL=32 with user precincts) loses its last byte; upgrade with a PictureDescriptor ABI change.
+      // A longer value is logged.
       void CopyCodingStyleDefault(CodingStyleDefault_t& dst, const Kumu::ByteString& src);
 
       struct ExtendedCapabilities_t // ISO 15444-1 Annex A.5.2
