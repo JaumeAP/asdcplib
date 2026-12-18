@@ -1111,6 +1111,10 @@ namespace ASDCP {
       // Fills dst from a PictureComponentSizing value; logs and copies nothing for another length.
       void CopyImageComponents(ImageComponent_t* dst, const byte_t* data, ui32_t len);
 
+      // Zeroes dst, then copies a QuantizationDefault payload (Sqcd and SPqcd, len bytes) into it.
+      // Returns false, copying nothing, when len is below 2 or above MaxDefaults; the caller logs.
+      bool CopyQuantizationDefault(QuantizationDefault_t& dst, const byte_t* data, ui32_t len);
+
       struct ExtendedCapabilities_t // ISO 15444-1 Annex A.5.2
       {
 	ui32_t  Pcap; // Pcap = 0 means that no extended capabilities are required

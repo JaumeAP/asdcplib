@@ -422,6 +422,19 @@ ASDCP::JP2K::CopyImageComponents(ImageComponent_t* dst, const byte_t* data, ui32
   memcpy(dst, data + 8, len - 8);
 }
 
+// The payload is Sqcd and the SPqcd bytes; SPqcdLength is its size minus Sqcd.
+bool
+ASDCP::JP2K::CopyQuantizationDefault(QuantizationDefault_t& dst, const byte_t* data, ui32_t len)
+{
+  if ( len < 2 || len > MaxDefaults )
+    return false;
+
+  memset(&dst, 0, sizeof(dst));
+  memcpy(&dst, data, len);
+  dst.SPqcdLength = len - 1;
+  return true;
+}
+
 //
 ASDCP::Result_t
 ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  EssenceDescriptor,
@@ -476,12 +489,12 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
     DefaultLogSink().Warn("CodingStyleDefault is %u bytes, the picture descriptor keeps %u\n", cs.Length(), (ui32_t)sizeof(CodingStyleDefault_t));
 
   // QuantizationDefault
-  memset(&PDesc.QuantizationDefault, 0, sizeof(QuantizationDefault_t));
-  memcpy(&PDesc.QuantizationDefault,
-	 EssenceSubDescriptor.QuantizationDefault.const_get().RoData(),
-	 EssenceSubDescriptor.QuantizationDefault.const_get().Length());
-  
-  PDesc.QuantizationDefault.SPqcdLength = EssenceSubDescriptor.QuantizationDefault.const_get().Length() - 1;
+  const Kumu::ByteString& qcd = EssenceSubDescriptor.QuantizationDefault.const_get();
+  if ( ! CopyQuantizationDefault(PDesc.QuantizationDefault, qcd.RoData(), qcd.Length()) )
+    {
+      DefaultLogSink().Error("QuantizationDefault is %u bytes, the picture descriptor allows 2 to %d\n", qcd.Length(), (int)JP2K::MaxDefaults);
+      return RESULT_FORMAT;
+    }
 
   // Profile
 

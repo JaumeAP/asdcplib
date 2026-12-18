@@ -584,6 +584,8 @@ test_j2k_desc()
   csd.CodingStyleDefault.get().Capacity(44);
   csd.CodingStyleDefault.get().Set(std::vector<byte_t>(43, 0x22).data(), 43);
   csd.CodingStyleDefault.set_has_value(true);
+  csd.QuantizationDefault.get().Set(std::vector<byte_t>(2, 0x40).data(), 2);  // NL=0: Sqcd plus one SPqcd byte
+  csd.QuantizationDefault.set_has_value(true);
   check(MD_to_JP2K_PDesc(essence, csd, ASDCP::Rational(24, 1), ASDCP::Rational(24, 1), *pdesc) == RESULT_OK
 	&& ((const byte_t*)&pdesc->CodingStyleDefault)[41] == 0x22,
 	"J2K descriptor: a 43-byte CodingStyleDefault is accepted and its first 42 bytes kept");
