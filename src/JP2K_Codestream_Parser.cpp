@@ -155,16 +155,7 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  break;
 
 	case MRK_COD:
-	  // rejects a COD longer than the struct, where the MXF path (JP2K::CopyCodingStyleDefault) cuts it
-	  memset(&PDesc.CodingStyleDefault, 0, sizeof(CodingStyleDefault_t));
-
-	  if ( NextMarker.m_DataSize > sizeof(CodingStyleDefault_t) )
-	    {
-	      DefaultLogSink().Error("Unexpectedly large CodingStyle data: %u\n", NextMarker.m_DataSize);
-	      return RESULT_RAW_FORMAT;
-	    }
-	  
-	  memcpy(&PDesc.CodingStyleDefault, NextMarker.m_Data, NextMarker.m_DataSize);
+	  JP2K::CopyCodingStyleDefault(PDesc.CodingStyleDefault, NextMarker.m_Data, NextMarker.m_DataSize);
 	  break;
 
 	case MRK_QCD:
