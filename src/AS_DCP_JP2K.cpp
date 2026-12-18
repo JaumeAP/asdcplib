@@ -337,6 +337,12 @@ ASDCP::JP2K_PDesc_to_MD(const JP2K::PictureDescriptor& PDesc,
   EssenceSubDescriptor.CodingStyleDefault.get().Length(csd_size);
   EssenceSubDescriptor.CodingStyleDefault.set_has_value();
 
+  if ( PDesc.QuantizationDefault.SPqcdLength < 1 )
+    {
+      DefaultLogSink().Error("QuantizationDefault has no SPqcd bytes, the MXF value would not read back\n");
+      return RESULT_FORMAT;
+    }
+
   ui32_t qdflt_size = PDesc.QuantizationDefault.SPqcdLength + 1;
   memcpy(EssenceSubDescriptor.QuantizationDefault.get().Data(), &PDesc.QuantizationDefault, qdflt_size);
   EssenceSubDescriptor.QuantizationDefault.get().Length(qdflt_size);
@@ -488,11 +494,19 @@ ASDCP::MD_to_JP2K_PDesc(const ASDCP::MXF::GenericPictureEssenceDescriptor&  Esse
     DefaultLogSink().Warn("CodingStyleDefault is %u bytes, the picture descriptor keeps %u\n", cs.Length(), (ui32_t)sizeof(CodingStyleDefault_t));
 
   // QuantizationDefault
-  const Kumu::ByteString& qcd = EssenceSubDescriptor.QuantizationDefault.const_get();
-  if ( ! CopyQuantizationDefault(PDesc.QuantizationDefault, qcd.RoData(), qcd.Length()) )
+  // an absent property is accepted and leaves the descriptor's QuantizationDefault zeroed
+  if ( EssenceSubDescriptor.QuantizationDefault.empty() )
     {
-      DefaultLogSink().Error("QuantizationDefault is %u bytes, the picture descriptor allows 2 to %d\n", qcd.Length(), (int)JP2K::MaxDefaults);
-      return RESULT_FORMAT;
+      memset(&PDesc.QuantizationDefault, 0, sizeof(QuantizationDefault_t));
+    }
+  else
+    {
+      const Kumu::ByteString& qcd = EssenceSubDescriptor.QuantizationDefault.const_get();
+      if ( ! CopyQuantizationDefault(PDesc.QuantizationDefault, qcd.RoData(), qcd.Length()) )
+	{
+	  DefaultLogSink().Error("QuantizationDefault is %u bytes, the picture descriptor allows 2 to %d\n", qcd.Length(), (int)JP2K::MaxDefaults);
+	  return RESULT_FORMAT;
+	}
     }
 
   // Profile

@@ -255,8 +255,8 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	  // a COD longer than the struct is rejected: cutting it here would make the written MXF value differ from the essence
 	  if ( ! JP2K::CopyCodingStyleDefault(PDesc.CodingStyleDefault, NextMarker.m_Data, NextMarker.m_DataSize) )
 	    {
-	      DefaultLogSink().Error("COD length %u exceeds the CodingStyleDefault struct (%lu bytes)\n",
-				     NextMarker.m_DataSize, (unsigned long)sizeof(CodingStyleDefault_t));
+	      DefaultLogSink().Error("COD segment length %u exceeds the CodingStyleDefault struct (%lu bytes)\n",
+				     NextMarker.m_DataSize + 2, (unsigned long)sizeof(CodingStyleDefault_t));
 	      return RESULT_RAW_FORMAT;
 	    }
 
@@ -266,7 +266,7 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
 	case MRK_QCD:
 	  if ( ! JP2K::CopyQuantizationDefault(PDesc.QuantizationDefault, NextMarker.m_Data, NextMarker.m_DataSize) )
 	    {
-	      DefaultLogSink().Error("QCD length %u does not fit the QuantizationDefault struct\n", NextMarker.m_DataSize);
+	      DefaultLogSink().Error("QCD segment length %u does not fit the QuantizationDefault struct\n", NextMarker.m_DataSize + 2);
 	      return RESULT_RAW_FORMAT;
 	    }
 
