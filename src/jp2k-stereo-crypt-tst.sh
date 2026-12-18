@@ -42,15 +42,19 @@ fi
 (${BUILD_DIR}/asdcp-test${EXEEXT} -k ${CRYPT_KEY_B} \
 	-3 -x ${TEST_FILES}/plaintext ${TEST_FILES}/write_crypt_test_jp2k.mxf; \
   if [ $? -eq 1 ]; then exit 0; fi; exit 1 )
+rm -f ${TEST_FILES}/plaintext/*.j2c
 ${BUILD_DIR}/asdcp-test${EXEEXT} -m -k ${CRYPT_KEY} \
 	-3 -x ${TEST_FILES}/plaintext/${JP2K_PREFIX} ${TEST_FILES}/write_crypt_test_jp2k.mxf
 if [ $? -ne 0 ]; then
     exit 1
 fi
+# -3 -x writes a left (L) and a right (R) file per frame; both eyes are the same codestream
 for file in `ls ${TEST_FILES}/${TEST_FILE_PREFIX}`; do \
   echo "$file"; \
-  cmp ${TEST_FILES}/${TEST_FILE_PREFIX}/$file ${TEST_FILES}/plaintext/$file; \
-  if [ $? -ne 0 ]; then \
-    exit 1; \
-  fi; \
+  for eye in L R; do \
+    cmp ${TEST_FILES}/${TEST_FILE_PREFIX}/$file ${TEST_FILES}/plaintext/${file%.j2c}$eye.j2c; \
+    if [ $? -ne 0 ]; then \
+      exit 1; \
+    fi; \
+  done; \
 done

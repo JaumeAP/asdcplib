@@ -358,9 +358,16 @@ if USE_AS_02
 fixture_mxf_test_CPPFLAGS = $(AM_CPPFLAGS) -DTEST_AS_02
 fixture_mxf_test_LDADD = libas02.la libasdcp.la libkumu.la
 else
+fixture_mxf_test_CPPFLAGS = $(AM_CPPFLAGS)
 fixture_mxf_test_LDADD = libasdcp.la libkumu.la
 endif
 TESTS += fixture-mxf-test
+
+# the stereo scripts write into the same output files and folders as the mono ones:
+# run them after, not beside, them under make -j check
+TEST_EXTENSIONS = .sh
+jp2k-stereo-tst.log: jp2k-tst.log
+jp2k-stereo-crypt-tst.log: jp2k-crypt-tst.log
 
 # environment variables to pass to above tests
 TESTS_ENVIRONMENT = BUILD_DIR="." TEST_FILES=../tests TEST_FILE_PREFIX=DCPd1-M1 \

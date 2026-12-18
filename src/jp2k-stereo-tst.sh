@@ -34,14 +34,18 @@ if [ $? -ne 0 ]; then
 fi
 
 
+rm -f ${TEST_FILES}/extract/*.j2c
 ${BUILD_DIR}/asdcp-test${EXEEXT} -3 -x ${TEST_FILES}/extract/${JP2K_PREFIX} ${TEST_FILES}/write_test_jp2k.mxf
 if [ $? -ne 0 ]; then
     exit 1
 fi
+# -3 -x writes a left (L) and a right (R) file per frame; both eyes are the same codestream
 for file in `ls ${TEST_FILES}/${TEST_FILE_PREFIX}`; do \
   echo "$file"; \
-  cmp ${TEST_FILES}/${TEST_FILE_PREFIX}/$file ${TEST_FILES}/extract/$file; \
-  if [ $? -ne 0 ]; then \
-    exit 1; \
-  fi; \
+  for eye in L R; do \
+    cmp ${TEST_FILES}/${TEST_FILE_PREFIX}/$file ${TEST_FILES}/extract/${file%.j2c}$eye.j2c; \
+    if [ $? -ne 0 ]; then \
+      exit 1; \
+    fi; \
+  done; \
 done
