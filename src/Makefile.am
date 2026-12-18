@@ -298,8 +298,7 @@ phdr_unwrap_LDADD = libphdr.la libas02.la libasdcp.la libkumu.la
 endif
 
 # list of programs that need to be compiled for use in test suite
-check_PROGRAMS = asdcp-mem-test path-test \
-	fips-186-rng-test asdcp-version
+check_PROGRAMS = asdcp-mem-test path-test asdcp-version
 if DEV_HEADERS
 check_PROGRAMS += tt-xform
 endif
@@ -308,6 +307,7 @@ endif
 # list of libraries to link against for a test program
 asdcp_mem_test_SOURCES = asdcp-mem-test.cpp
 asdcp_mem_test_LDADD = libasdcp.la
+asdcp_mem_test_CPPFLAGS = $(AM_CPPFLAGS) -DASDCP_PLATFORM=\"@host@\"
 
 path_test_SOURCES = path-test.cpp
 path_test_LDADD = libkumu.la
@@ -324,12 +324,20 @@ tt_xform_LDADD = libasdcp.la
 endif
 
 
-
 # list of test scripts to execute during "make check"
-TEST_SHELL_FILES = rng-tst.sh gen-tst.sh \
-	jp2k-tst.sh jp2k-crypt-tst.sh jp2k-stereo-tst.sh jp2k-stereo-crypt-tst.sh \
-	wav-tst.sh wav-crypt-tst.sh mpeg-tst.sh mpeg-crypt-tst.sh
-TESTS = $(TEST_SHELL_FILES)
+TEST_SHELL_FILES_BASE = gen-tst.sh \
+	jp2k-tst.sh jp2k-stereo-tst.sh wav-tst.sh mpeg-tst.sh
+TEST_SHELL_FILES_OPENSSL = rng-tst.sh jp2k-crypt-tst.sh jp2k-stereo-crypt-tst.sh \
+	wav-crypt-tst.sh mpeg-crypt-tst.sh
+# every shell test ships in the tarball, whatever configure found
+TEST_SHELL_FILES = $(TEST_SHELL_FILES_BASE) $(TEST_SHELL_FILES_OPENSSL)
+TESTS = $(TEST_SHELL_FILES_BASE)
+
+# programs and tests that need OpenSSL (AES encryption, FIPS 186 PRNG)
+if HAVE_OPENSSL
+check_PROGRAMS += fips-186-rng-test
+TESTS += $(TEST_SHELL_FILES_OPENSSL)
+endif
 
 # regression test for AS_02 IAB ReadFrame buffer growth
 if USE_AS_02
@@ -337,6 +345,7 @@ check_PROGRAMS += as-02-iab-readframe-test
 as_02_iab_readframe_test_SOURCES = as-02-iab-readframe-test.cpp
 as_02_iab_readframe_test_LDADD = libas02.la libasdcp.la libkumu.la
 TESTS += as-02-iab-readframe-test
+# default output file of the test, which make check runs without arguments
 CLEANFILES = as-02-iab-readframe-test.mxf
 endif
 

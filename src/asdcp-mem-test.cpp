@@ -103,19 +103,20 @@ int c()
 //
 int d()
 {
+  Kumu::FileReaderFactory defaultFactory;
   //  MPEG2::Parser     mPFile;
-  MPEG2::MXFReader  mRFile;
+  MPEG2::MXFReader  mRFile(defaultFactory);
   Result_t result = mRFile.OpenRead("../tests/write_test_mpeg.mxf");
   assert(ASDCP_SUCCESS(result));
 
   //  MPEG2::MXFWriter  mWFile;
   JP2K::CodestreamParser  jPCFile;
   JP2K::SequenceParser    jPSFile;
-  JP2K::MXFReader   jRFile;
+  JP2K::MXFReader   jRFile(defaultFactory);
   JP2K::MXFWriter   jWFile;
 
   PCM::WAVParser    pPFile;
-  PCM::MXFReader    pRFile;
+  PCM::MXFReader    pRFile(defaultFactory);
   PCM::MXFWriter    pWFile;
   return 0;
 }
