@@ -40,7 +40,7 @@ fi
 
 (${BUILD_DIR}/asdcp-test${EXEEXT} -k ${CRYPT_KEY_B} \
 	-x ${TEST_FILES}/plaintext ${TEST_FILES}/write_crypt_test_jp2k.mxf; \
-  if [ $? -eq 1 ]; then exit 0; fi; exit 1 )
+  if [ $? -eq 1 ]; then exit 0; fi; exit 1 ) || exit 1 # the wrong key must fail
 if [ $? -ne 0 ]; then
     exit 1
 fi

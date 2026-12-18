@@ -41,7 +41,7 @@ fi
 
 (${BUILD_DIR}/asdcp-test${EXEEXT} -k ${CRYPT_KEY_B} \
 	-3 -x ${TEST_FILES}/plaintext ${TEST_FILES}/write_crypt_test_jp2k.mxf; \
-  if [ $? -eq 1 ]; then exit 0; fi; exit 1 )
+  if [ $? -eq 1 ]; then exit 0; fi; exit 1 ) || exit 1 # the wrong key must fail
 rm -f ${TEST_FILES}/plaintext/*.j2c
 ${BUILD_DIR}/asdcp-test${EXEEXT} -m -k ${CRYPT_KEY} \
 	-3 -x ${TEST_FILES}/plaintext/${JP2K_PREFIX} ${TEST_FILES}/write_crypt_test_jp2k.mxf

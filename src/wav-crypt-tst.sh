@@ -49,7 +49,7 @@ fi
 
 ( ${BUILD_DIR}/asdcp-test${EXEEXT} -k ${CRYPT_KEY_B} \
 	-x ${TEST_FILES}/plaintext.wav ${TEST_FILES}/write_crypt_test_wav.mxf; \
-  if [ $? -eq 1 ]; then exit 0; fi; exit 1 )
+  if [ $? -eq 1 ]; then exit 0; fi; exit 1 ) || exit 1 # the wrong key must fail
 ${BUILD_DIR}/asdcp-test${EXEEXT} -m -k ${CRYPT_KEY} \
 	-x ${TEST_FILES}/plaintext.wav ${TEST_FILES}/write_crypt_test_wav.mxf
 if [ $? -ne 0 ]; then
@@ -61,7 +61,7 @@ if [ $? -ne 0 ]; then
 fi
 ( ${BUILD_DIR}/asdcp-test${EXEEXT} -k ${CRYPT_KEY_B} \
 	-x ${TEST_FILES}/plaintext_2398.wav ${TEST_FILES}/write_crypt_test_2398_wav.mxf; \
-  if [ $? -eq 1 ]; then exit 0; fi; exit 1 )
+  if [ $? -eq 1 ]; then exit 0; fi; exit 1 ) || exit 1 # the wrong key must fail
 ${BUILD_DIR}/asdcp-test${EXEEXT} -m -k ${CRYPT_KEY} \
 	-x ${TEST_FILES}/plaintext_2398.wav ${TEST_FILES}/write_crypt_test_2398_wav.mxf
 if [ $? -ne 0 ]; then
