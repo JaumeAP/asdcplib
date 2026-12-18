@@ -81,7 +81,26 @@ main(int argc, const char** argv)
   frames.push_back(make_frame(2, 300, 5000));  // larger than the first, so the buffer grows again
   frames.push_back(make_frame(3, 0, 7));       // no preamble payload
 
+  // Frames whose length fields would wrap the ui32_t frame size: ReadFrame must
+  // reject them with RESULT_FORMAT instead of reading past the buffer.
+  // Only the headers and a few payload bytes are written.
+  std::vector<std::vector<ui8_t> > bad_frames;
+  {
+    std::vector<ui8_t> bad = make_frame(4, 0, 0);
+    bad[1] = 0xff; bad[2] = 0xff; bad[3] = 0xff; bad[4] = 0xfc;  // preamble length 0xfffffffc
+    bad.insert(bad.end(), 8, 0x55);
+    bad_frames.push_back(bad);
+  }
+  {
+    std::vector<ui8_t> bad = make_frame(5, 0, 0);
+    bad[6] = 0xff; bad[7] = 0xff; bad[8] = 0xff; bad[9] = 0xff;  // IA frame length 0xffffffff
+    bad.insert(bad.end(), 8, 0x55);
+    bad_frames.push_back(bad);
+  }
+
   // write
+  std::vector<std::vector<ui8_t> > written(frames);
+  written.insert(written.end(), bad_frames.begin(), bad_frames.end());
   {
     AS_02::IAB::MXFWriter writer;
     WriterInfo info;
@@ -92,8 +111,8 @@ main(int argc, const char** argv)
     conforms_to.push_back(dict->ul(MDD_IMF_IABTrackFileLevel0));
 
     Result_t result = writer.OpenWrite(filename, info, subdescriptor, conforms_to, Rational(24, 1));
-    for ( size_t i = 0; ASDCP_SUCCESS(result) && i < frames.size(); ++i )
-      result = writer.WriteFrame(&frames[i][0], static_cast<ui32_t>(frames[i].size()));
+    for ( size_t i = 0; ASDCP_SUCCESS(result) && i < written.size(); ++i )
+      result = writer.WriteFrame(&written[i][0], static_cast<ui32_t>(written[i].size()));
     if ( ASDCP_SUCCESS(result) )
       result = writer.Finalize();
 
@@ -139,6 +158,18 @@ main(int argc, const char** argv)
             ++offset;
           fprintf(stderr, "Frame %zu: first difference at byte %zu (got 0x%02x, expected 0x%02x)\n",
                   i, offset, frame.second[offset], frames[i][offset]);
+          ++failures;
+        }
+    }
+
+  for ( size_t i = frames.size(); i < written.size(); ++i )
+    {
+      AS_02::IAB::MXFReader::Frame frame;
+      result = reader.ReadFrame(static_cast<ui32_t>(i), frame);
+
+      if ( result != RESULT_FORMAT )
+        {
+          fprintf(stderr, "Frame %zu: length out of range, expected RESULT_FORMAT, got: %s\n", i, result.Message());
           ++failures;
         }
     }

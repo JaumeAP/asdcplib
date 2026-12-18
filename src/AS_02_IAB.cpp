@@ -597,6 +597,12 @@ namespace {
       ((ui32_t)frame.Data()[3 + buffer_offset] << 8) +
       (ui32_t)frame.Data()[4 + buffer_offset];
 
+    // the lengths come from the file: reject any that would wrap the ui32_t frame size sums below
+    if (preambleLen > 0xffffffffU - (preambleTLLen + frameTLLen)) {
+      DefaultLogSink().Error("IA Frame preamble length out of range: %u\n", preambleLen);
+      return RESULT_FORMAT;
+    }
+
     buffer_offset += preambleTLLen;
 
     /* read the preamble*/
@@ -637,6 +643,11 @@ namespace {
       (ui32_t)frame.Data()[buffer_offset + 4];
 
     buffer_offset += frameTLLen;
+
+    if (frameLen > 0xffffffffU - buffer_offset) {
+      DefaultLogSink().Error("IA Frame length out of range: %u\n", frameLen);
+      return RESULT_FORMAT;
+    }
 
     /* read the IA Frame */
 
