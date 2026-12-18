@@ -11,10 +11,10 @@
 
 ## Build rules (follow upstream)
 
-- Upstream builds with autotools; CMake is the alternative (`README.md`, `README.cmake`). Its CI (`.gitlab-ci.yml`) runs `autoreconf -if`, then `./configure --enable-as-02 --enable-dev-headers --with-xerces`, then `make`, with the system compiler, OpenSSL and Xerces-C.
+- Upstream builds with autotools; CMake is the alternative (`README.md`, `README.cmake`). Its CI (`.gitlab-ci.yml`) runs `autoreconf -if`, then `./configure --enable-as-02 --enable-dev-headers --with-xerces`, then `make`, with the system compiler, on Ubuntu runners that already have OpenSSL and Xerces-C installed; it also passes `--prefix=/opt/cinecert CPPFLAGS=-I/opt/cinecert/include LDFLAGS=-L/opt/cinecert/lib`.
 - This fork uses the same options. On macOS there is no system OpenSSL or Xerces-C, so both come from `~/.local` and are linked statically, so the library works without them on the target machine:
   `autoreconf -if`, then `./configure --enable-as-02 --enable-dev-headers --with-xerces=$HOME/.local --with-openssl=$HOME/.local LIBS="-framework CoreServices"`, then `make`.
 - Dependencies in `~/.local`: OpenSSL 3.6.5 (`libcrypto.a`, `libssl.a`) and Xerces-C 3.3.0 (`libxerces-c.a`, built with `--disable-shared --enable-static --disable-network`, macOS Unicode transcoder). Xerces-C needs `-framework CoreServices`.
 - Compiler: Apple clang from Xcode (the `g++` driver), default flags (`-g -O2`), no extra standard or warning flags. Target: macOS arm64.
-- `make check`: with `--enable-dev-headers` it also wants `tt-xform`, whose `tt-xform.cpp` is not in the repository (upstream does not run `make check` in CI). Run the tests with `make -C src check check_PROGRAMS="asdcp-mem-test path-test asdcp-version fips-186-rng-test as-02-iab-readframe-test"`. The eight media tests fail until the `DCPd1-M1` files exist in `tests/`.
+- `make check`: with `--enable-dev-headers` it also wants `tt-xform`, whose `tt-xform.cpp` is not in the repository (upstream does not run `make check` in CI). Run the tests with `make -C src check check_PROGRAMS="asdcp-mem-test path-test asdcp-version fips-186-rng-test as-02-iab-readframe-test"`: the `check_PROGRAMS` of `src/Makefile.am` without `tt-xform`, so keep the two in step. The eight media tests fail until the `DCPd1-M1` files exist in `tests/`.
 - Version: `AC_INIT` in `configure.ac`; CMake reads it from there.
