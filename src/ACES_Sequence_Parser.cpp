@@ -104,7 +104,7 @@ public:
 
   h__SequenceParser() : m_FramesRead(0), m_Pedantic(false)
   {
-    memset(&m_PDesc, 0, sizeof(m_PDesc));
+    m_PDesc = PictureDescriptor(); // zeroes the numbers; memset would also overwrite the vectors
     m_PDesc.EditRate = ASDCP::Rational(24, 1);
   }
 

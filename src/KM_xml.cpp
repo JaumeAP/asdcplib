@@ -677,6 +677,7 @@ kumu_init_xml_dom()
 		    case XMLTransService::UnsupportedEncoding:  message = "Unsupported encoding";  break;
 		    case XMLTransService::InternalFailure: 	message = "Internal failure";  break;
 		    case XMLTransService::SupportFilesNotFound: message = "Support files not found";  break;
+		    default: break;
 		    }
 
 		  DefaultLogSink().Error("Xerces transform initialization error: %s\n", message);

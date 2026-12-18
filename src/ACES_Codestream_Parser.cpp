@@ -117,7 +117,7 @@ public:
 
   h__CodestreamParser()
   {
-    memset(&m_PDesc, 0, sizeof(m_PDesc));
+    m_PDesc = PictureDescriptor(); // zeroes the numbers; memset would also overwrite the vectors
     m_PDesc.EditRate = ASDCP::Rational(24, 1);
     m_PDesc.SampleRate = m_PDesc.EditRate;
   }

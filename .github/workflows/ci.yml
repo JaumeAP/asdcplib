@@ -52,7 +52,7 @@ jobs:
     # tests that need the DCPd1-M1 media, which are not in the repository
     - name: make check
       run: make -C src check
-        check_PROGRAMS="asdcp-mem-test path-test asdcp-version fips-186-rng-test as-02-iab-readframe-test"
+        check_PROGRAMS="asdcp-mem-test path-test asdcp-version fips-186-rng-test aes-hmac-test as-02-iab-readframe-test"
         TEST_SHELL_FILES_BASE=gen-tst.sh TEST_SHELL_FILES_OPENSSL=rng-tst.sh
 
   build_ubuntu_cmake:

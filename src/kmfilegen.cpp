@@ -594,6 +594,10 @@ main(int argc, const char **argv)
     case MMT_VAL_WRITE:
       result = ReadValidateWriteLargeFile(Options);
       break;
+
+    default: // not reached: mode starts as MMT_VALIDATE and the options set only the modes above
+      result = RESULT_PARAM;
+      break;
     }
 
   if ( result != RESULT_OK )

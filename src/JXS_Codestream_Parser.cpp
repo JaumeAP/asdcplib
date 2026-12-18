@@ -211,6 +211,9 @@ ASDCP::JXS::ParseMetadataIntoDesc(const FrameBuffer& FB, ASDCP::MXF::GenericPict
 
 			p = end_p;
 			break;
+
+		default: // other markers carry nothing the descriptor needs
+			break;
 		}
 	}
 

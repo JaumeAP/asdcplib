@@ -57,7 +57,7 @@
 AC_DEFUN([AX_LIB_OPENSSL],
 [
     AC_ARG_WITH([openssl],
-        AC_HELP_STRING([--with-openssl=@<:@ARG@:>@],
+        AS_HELP_STRING([--with-openssl=@<:@ARG@:>@],
             [use OpenSSL from given prefix (ARG=path); check standard prefixes (ARG=yes); disable (ARG=no)]
         ),
         [
@@ -113,7 +113,11 @@ AC_DEFUN([AX_LIB_OPENSSL],
 
     if test -n "$openssl_prefix"; then
         openssl_include_dir="$openssl_prefix/include"
-        openssl_ldflags="-L$openssl_prefix/lib64 -L$openssl_prefix/lib"
+        openssl_ldflags="-L$openssl_prefix/lib"
+        # only when it exists: the linker warns about a missing search path
+        if test -d "$openssl_prefix/lib64"; then
+            openssl_ldflags="-L$openssl_prefix/lib64 $openssl_ldflags"
+        fi
         run_openssl_test="yes"
     elif test "$openssl_requested" = "yes"; then
         if test -n "$openssl_include_dir" -a -n "$openssl_lib_flags"; then
@@ -240,26 +244,29 @@ SSLeay();
                                     | grep -v fips | grep -v PTEXT | sed -e 's/^.*OPENSSL_VERSION_TEXT[ ]*\"[ ]*OpenSSL[ ]*//' -e 's/[ ].*//'`
                     AC_SUBST([OPENSSL_VERSION])
 
-                    dnl Decompose required version string and calculate numerical representation
-                    openssl_version_req_major=`expr $openssl_version_req : '\([[0-9]]*\)'`
-                    openssl_version_req_minor=`expr $openssl_version_req : '[[0-9]]*\.\([[0-9]]*\)'`
-                    openssl_version_req_revision=`expr $openssl_version_req : '[[0-9]]*\.[[0-9]]*\.\([[0-9]]*\)'`
-                    openssl_version_req_patch=`expr $openssl_version_req : '[[0-9]]*\.[[0-9]]*\.[[0-9]]*\([[a-z]]*\)'`
-                    if test "x$openssl_version_req_revision" = "x"; then
-                        openssl_version_req_revision="0"
-                    fi
-                    if test "x$openssl_version_req_patch" = "x"; then
-                        openssl_version_req_patch="\`"
-                    fi
+                    dnl Numerical representation of a version string such as 0.9.7, 1.1.1w or 4.1.1.
+                    dnl Both versions go through it: since OpenSSL 3.0, OPENSSL_VERSION_NUMBER in
+                    dnl opensslv.h is a C expression that the shell cannot evaluate.
+                    openssl_version_to_number() {
+                        openssl_v_major=`expr "$[]1" : '\([[0-9]]*\)'`
+                        openssl_v_minor=`expr "$[]1" : '[[0-9]]*\.\([[0-9]]*\)'`
+                        openssl_v_revision=`expr "$[]1" : '[[0-9]]*\.[[0-9]]*\.\([[0-9]]*\)'`
+                        openssl_v_patch=`expr "$[]1" : '[[0-9]]*\.[[0-9]]*\.[[0-9]]*\([[a-z]]*\)'`
+                        if test "x$openssl_v_revision" = "x"; then
+                            openssl_v_revision="0"
+                        fi
+                        if test "x$openssl_v_patch" = "x"; then
+                            openssl_v_patch="\`"
+                        fi
+                        expr $openssl_v_major \* $((0x10000000)) \
+                             \+ $openssl_v_minor \* $((0x100000)) \
+                             \+ $openssl_v_revision \* $((0x1000)) \
+                             \+ $((1 + $(printf "%d" \'$openssl_v_patch) - $(printf "%d" \'a))) \* $((0x10)) \
+                             \+ $((0xf))
+                    }
 
-                    openssl_version_req_number=`expr $openssl_version_req_major \* $((0x10000000)) \
-                                               \+ $openssl_version_req_minor \* $((0x100000)) \
-                                               \+ $openssl_version_req_revision \* $((0x1000)) \
-                                               \+ $((1 + $(printf "%d" \'$openssl_version_req_patch) - $(printf "%d" \'a))) \* $((0x10)) \
-                                               \+ $((0xf))`
-
-                    dnl Calculate numerical representation of detected version
-                    openssl_version_number=`expr $(($(grep OPENSSL_VERSION_NUMBER $openssl_include_dir/openssl/opensslv.h | sed -e 's/[ ][ ][ ]*/\t/g' | cut -f 2 | tr -d L)))`
+                    openssl_version_req_number=`openssl_version_to_number "$openssl_version_req"`
+                    openssl_version_number=`openssl_version_to_number "$OPENSSL_VERSION"`
 
                     openssl_version_check=`expr $openssl_version_number \>\= $openssl_version_req_number`
                     if test "$openssl_version_check" = "1"; then

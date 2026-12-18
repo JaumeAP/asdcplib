@@ -133,6 +133,10 @@ class WavFileWriter
 	  file_count = m_ADesc.ChannelCount / 2;
 	  m_ChannelCount = 2;
 	  break;
+
+	default:
+	  Kumu::DefaultLogSink().Error("Unknown WAV split type.\n");
+	  return ASDCP::RESULT_PARAM;
 	}
       assert(file_count && m_ChannelCount);
 
