@@ -1824,7 +1824,13 @@ ASDCP::MXF::decode_mca_string(const std::string& s, const mca_label_map_t& label
 	      return false;
 	    }
 
-	  assert(current_soundfield);
+	  if ( ! ul_is_an_mca_channel(i->second.ul) )
+		    {
+		      DefaultLogSink().Error("Not a channel symbol: '%s'\n", symbol_buf.c_str());
+		      return false;
+		    }
+
+		  assert(current_soundfield);
 
 	  ASDCP::MXF::AudioChannelLabelSubDescriptor *channel_descr =
 	    new ASDCP::MXF::AudioChannelLabelSubDescriptor(dict);
@@ -1955,6 +1961,12 @@ ASDCP::MXF::decode_mca_string(const std::string& s, const mca_label_map_t& label
       channel_descr->RFC5646SpokenLanguage = language;
       channel_descr->MCALabelDictionaryID = i->second.ul;
       descriptor_list.push_back(reinterpret_cast<ASDCP::MXF::InterchangeObject*>(channel_descr));
+    }
+
+  if ( current_soundfield != 0 )
+    {
+      DefaultLogSink().Error("Soundfield group is not closed with ')'.\n");
+      return false;
     }
 
   return true;

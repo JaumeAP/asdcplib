@@ -225,10 +225,10 @@
           "code": "src/KM_util.cpp:658, src/KM_util.h:151, src/KLV.cpp:101, src/h__Reader.cpp:198",
           "id": "ST377-1-25",
           "quote": "They shall respond to short or long-form BER encoding.",
-          "reason": "read_BER returns false when bit 7 is clear (KM_util.cpp:658) and BER_length returns 0 for any non-0x8n byte (KM_util.h:151), so every short-form length (below 128) is rejected as a KLV error (KLV.cpp:101-105). The essence reader additionally rejects BER shorter than 4 bytes (h\\_\\_Reader.cpp:212-217, an AS-DCP/AS-02 constraint). The indefinite 0x80 token is accepted as a length of 0 (KM_util.h:151) instead of being refused.",
+          "reason": "Short and long BER forms are accepted by read_BER, BER_length, read_test_BER and KLV packets. The essence element reader still requires BER of 4 bytes (h__Reader.cpp:212, an AS-DCP and AS-02 constraint)",
           "requirement": "Decoders accept short-form and long-form BER lengths (6.3.4)",
-          "status": "not met",
-          "test": "-"
+          "status": "partly met",
+          "test": "src/klv-ber-test.cpp::read_case"
         },
         {
           "code": "src/MXFTypes.cpp:631, src/MDD.cpp:269, src/MDD.cpp:217",
@@ -675,10 +675,10 @@
           "code": "src/MXF.cpp:1819, src/MXF.cpp:1869, src/MXF.cpp:1937, src/MXF.cpp:1713",
           "id": "ST377-4-14",
           "quote": "The AudioChannelLabelSubDescriptor shall express the intended routing destination of the Audio Channel in the MCA Label Dictionary ID",
-          "reason": "Channels followed by a comma or at end of string are checked with ul_is_an_mca_channel. The last channel before ')' (MXF.cpp:1819-1825) is only checked for existence in the map, so \"51(L,R,C,LFE,Ls,51)\" labels a soundfield UL as an AudioChannelLabelSubDescriptor.",
+          "reason": "",
           "requirement": "Channel label expresses the routing destination, a channel UL, not a soundfield UL",
-          "status": "not met",
-          "test": "-"
+          "status": "met",
+          "test": "src/mca-config-test.cpp::rejects"
         },
         {
           "code": "src/MXF.cpp:1780, src/MXF.cpp:1793, src/MXF.cpp:1696",
@@ -864,10 +864,10 @@
           "code": "src/KLV.cpp:101, src/KLV.cpp:108, src/KM_util.cpp:658, src/KM_util.h:151",
           "id": "ST379-1-06",
           "quote": "The KLV length field and its application shall comply with SMPTE 377-1.",
-          "reason": "Writer always uses the 4-byte long form (src/KLV.h:44). Reader rejects any short-form length: KM_util.h:151 BER_length() returns 0 unless byte is 0x8n, KLV.cpp:101 errors \"zero BER length not allowed\", read_BER() KM_util.cpp:658 returns false when the high bit is clear. ST 377-1:2019 6.3.4: \"They shall respond to short or long-form BER encoding\"",
+          "reason": "Writer always uses the 4-byte long form (src/KLV.h:44). Reader accepts short and long forms; the essence element reader still requires 4 bytes (h__Reader.cpp:212)",
           "requirement": "KLV length field complies with ST 377-1 (5.6.1); ST 377-1 requires decoders to accept short and long BER forms",
-          "status": "not met",
-          "test": "-"
+          "status": "partly met",
+          "test": "src/klv-ber-test.cpp::read_case"
         },
         {
           "code": "-",
@@ -1125,10 +1125,10 @@
           "code": "src/Metadata.h:636, src/Metadata.h:637, src/Metadata.cpp:2608, src/Metadata.cpp:2612, src/Metadata.cpp:2638, src/Metadata.cpp:2639",
           "id": "ST381-1-12",
           "quote": "Specifies the maximum occurring",
-          "reason": "Both properties are declared ui8_t and read and written with ReadUi8 and WriteUi8 (1 byte). Table 7 gives Uint16, Len 2. A reader following the standard misparses any file asdcplib writes with these set; asdcplib itself never sets them (ST381-1-13), so only files from other writers are affected. BPictureCount has the same defect (cell text \"Specifies the maximum number of B\")",
+          "reason": "",
           "requirement": "8.1, Table 7: MaxGOP and BPictureCount are Uint16 (2 bytes)",
-          "status": "not met",
-          "test": "-"
+          "status": "met",
+          "test": "src/mpeg2-descriptor-test.cpp::main"
         },
         {
           "code": "src/AS_DCP_MPEG2.cpp:96, src/MPEG2_Parser.cpp:210, src/MPEG2_Parser.cpp:229",
@@ -1215,9 +1215,9 @@
           "code": "src/AS_DCP_MPEG2.cpp:646, src/AS_DCP_MPEG2.cpp:647, src/AS_DCP_MPEG2.cpp:648",
           "id": "ST381-1-22",
           "quote": "then bit 3 of the flags shall be set, and this property shall be clipped to the maximum value which can be represented",
-          "reason": "Offsets are stored in i8_t by plain assignment from 32-bit values: a GOP over 127 frames wraps instead of clipping, and bit 3 (0x08) is never set anywhere in the writer",
+          "reason": "An offset outside the 8-bit range is clipped and flag bit 3 is set. Not exercised by a test (needs a GOP of more than 127 frames)",
           "requirement": "A.2: out-of-range Temporal Offset or Key Frame Offset sets bit 3 and clips the value",
-          "status": "not met",
+          "status": "partly met",
           "test": "-"
         },
         {
@@ -1350,19 +1350,19 @@
           "code": "src/AS_DCP.h:904, src/AS_02.h:101, src/Wav.cpp:48",
           "id": "ST382-06",
           "quote": "Each sample shall be carried in the smallest number of bytes necessary to completely contain the data",
-          "reason": "CalcSampleSize = (QuantizationBits / 8) x ChannelCount truncates: 20-bit audio gets 2 bytes per sample, the standard needs 3 (ceil to bytes). The WAV header writer uses (bits + 7) / 8 (Wav.cpp:48), so the two disagree. Frame size, index byte count and AS-02 sample counting all use the truncating form. QuantizationBits is not range-checked by either writer. Exact for 16 and 24 bit",
+          "reason": "CalcSampleSize rounds up to whole bytes (20-bit audio is 3 bytes), as the WAV header writer does. QuantizationBits is not range-checked by either writer. No test of 20-bit audio",
           "requirement": "6: samples use the smallest number of whole bytes",
-          "status": "not met",
+          "status": "partly met",
           "test": "-"
         },
         {
           "code": "src/PCM_Parser.cpp:119, src/PCM_Parser.cpp:174, src/Wav.cpp:336, src/Wav.cpp:338",
           "id": "ST382-07",
           "quote": "stored as a little-endian integer (least significant byte first)",
-          "reason": "AIFF input (big-endian samples, parsed at Wav.cpp:301-370) is accepted by WAVParser (PCM_Parser.cpp:118-131) and its bytes are copied verbatim by ReadFrame (PCM_Parser.cpp:173) with no byte swap anywhere in the read or write path. Resulting MXF holds big-endian samples; the standard states it does not define big-endian sound. WAV and RF64 input are little-endian and pass through unchanged",
+          "reason": "",
           "requirement": "6: samples are stored little-endian",
-          "status": "not met",
-          "test": "-"
+          "status": "met",
+          "test": "src/aiff-parser-test.cpp::main"
         },
         {
           "code": "src/PCM_Parser.cpp:174, src/AS_DCP_PCM.cpp:641",
@@ -1440,10 +1440,10 @@
           "code": "src/Wav.cpp:274, src/Wav.cpp:275, src/Wav.cpp:188, src/AS_DCP_PCM.cpp:52, src/AS_DCP_PCM.cpp:570",
           "id": "ST382-16",
           "quote": "Specifies the block alignment of the data, in bytes.",
-          "reason": "AIFF path: BlockAlign = sampleSize / 8 with no channel count (Wav.cpp:274), so a stereo 24-bit AIFF gets BlockAlign 3 instead of 6, and AvgBps follows from it (Wav.cpp:275). The WAV path copies BlockAlign from the file without recomputing, and neither writer (SetSourceStream) checks BlockAlign or AvgBps against channels and bits. Correct for ordinary WAV input",
+          "reason": "AIFF path: BlockAlign is channels x whole bytes (tested). The WAV path copies BlockAlign from the file without recomputing, and neither writer checks BlockAlign or AvgBps against channels and bits",
           "requirement": "7.2: nBlockAlign for PCM is nChannels x floor((nBitsPerSample + 7) / 8)",
-          "status": "not met",
-          "test": "-"
+          "status": "partly met",
+          "test": "src/aiff-parser-test.cpp::main"
         },
         {
           "code": "src/AS_DCP_PCM.cpp:47, src/AS_02_PCM.cpp:381",

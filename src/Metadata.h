@@ -633,8 +633,8 @@ namespace ASDCP
           optional_property<ui8_t > LowDelay;
           optional_property<ui8_t > ClosedGOP;
           optional_property<ui8_t > IdenticalGOP;
-          optional_property<ui8_t > MaxGOP;
-          optional_property<ui8_t > BPictureCount;
+          optional_property<ui16_t > MaxGOP; // ST 381-1 Table 7: Uint16
+          optional_property<ui16_t > BPictureCount; // ST 381-1 Table 7: Uint16
           optional_property<ui32_t > BitRate;
           optional_property<ui8_t > ProfileAndLevel;
 

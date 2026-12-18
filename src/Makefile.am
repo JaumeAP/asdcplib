@@ -341,6 +341,9 @@ aes_hmac_test_LDADD = libasdcp.la libkumu.la
 TESTS += $(TEST_SHELL_FILES_OPENSSL) aes-hmac-test
 endif
 
+# file the AIFF test writes and removes
+CLEANFILES = aiff-parser-test.aiff
+
 # regression test for AS_02 IAB ReadFrame buffer growth and out-of-range lengths
 if USE_AS_02
 check_PROGRAMS += as-02-iab-readframe-test
@@ -348,8 +351,32 @@ as_02_iab_readframe_test_SOURCES = as-02-iab-readframe-test.cpp
 as_02_iab_readframe_test_LDADD = libas02.la libasdcp.la libkumu.la
 TESTS += as-02-iab-readframe-test
 # default output file of the test, which make check runs without arguments
-CLEANFILES = as-02-iab-readframe-test.mxf
+CLEANFILES += as-02-iab-readframe-test.mxf
 endif
+
+# BER length decoder: short and long forms (ST 377-1 6.3.4)
+check_PROGRAMS += klv-ber-test
+klv_ber_test_SOURCES = klv-ber-test.cpp
+klv_ber_test_LDADD = libasdcp.la libkumu.la
+TESTS += klv-ber-test
+
+# MCA configuration string parser
+check_PROGRAMS += mca-config-test
+mca_config_test_SOURCES = mca-config-test.cpp
+mca_config_test_LDADD = libasdcp.la libkumu.la
+TESTS += mca-config-test
+
+# AIFF input: little-endian samples and BlockAlign (ST 382 clauses 6 and 7.2)
+check_PROGRAMS += aiff-parser-test
+aiff_parser_test_SOURCES = aiff-parser-test.cpp
+aiff_parser_test_LDADD = libasdcp.la libkumu.la
+TESTS += aiff-parser-test
+
+# MPEG-2 video descriptor: MaxGOP and BPictureCount are Uint16 (ST 381-1 Table 7)
+check_PROGRAMS += mpeg2-descriptor-test
+mpeg2_descriptor_test_SOURCES = mpeg2-descriptor-test.cpp
+mpeg2_descriptor_test_LDADD = libasdcp.la libkumu.la
+TESTS += mpeg2-descriptor-test
 
 # RIFF chunk walk of the WAV header reader (odd-sized chunks and their pad byte)
 check_PROGRAMS += wav-header-test

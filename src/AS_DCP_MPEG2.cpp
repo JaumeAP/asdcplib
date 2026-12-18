@@ -643,8 +643,19 @@ ASDCP::MPEG2::MXFWriter::h__Writer::WriteFrame(const FrameBuffer& FrameBuf, AESE
     }
 
   // update the index manager
-  Entry.TemporalOffset = - FrameBuf.TemporalOffset();
-  Entry.KeyFrameOffset = 0 - m_GOPOffset;
+  // ST 381-1 A.2: an offset outside the range of its 8-bit field is clipped and flag bit 3 is set
+  i32_t temporal_offset = - (i32_t)FrameBuf.TemporalOffset();
+  i32_t key_frame_offset = 0 - (i32_t)m_GOPOffset;
+
+  if ( temporal_offset < -128 || temporal_offset > 127 || key_frame_offset < -128 || key_frame_offset > 127 )
+    {
+      Flags |= 0x08;
+      temporal_offset = ( temporal_offset < -128 ) ? -128 : ( temporal_offset > 127 ) ? 127 : temporal_offset;
+      key_frame_offset = ( key_frame_offset < -128 ) ? -128 : ( key_frame_offset > 127 ) ? 127 : key_frame_offset;
+    }
+
+  Entry.TemporalOffset = (i8_t)temporal_offset;
+  Entry.KeyFrameOffset = (i8_t)key_frame_offset;
   Entry.Flags = Flags;
   /*
   fprintf(stderr, "to: %4hd   ko: %4hd   c1: %4hd   c2: %4hd   fl: 0x%02x\n",

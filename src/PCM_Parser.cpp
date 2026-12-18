@@ -60,9 +60,12 @@ public:
   AudioDescriptor  m_ADesc;
 
 
+  bool             m_BigEndian;   // AIFF samples are big-endian; MXF audio is little-endian (ST 382 clause 6)
+  ui32_t           m_SampleBytes; // bytes in one sample of one channel
+
   h__WAVParser() :
     m_EOF(false), m_DataStart(0), m_DataLength(0), m_ReadCount(0),
-    m_FrameBufferSize(0), m_FramesRead(0) {}
+    m_FrameBufferSize(0), m_FramesRead(0), m_BigEndian(false), m_SampleBytes(0) {}
 
   ~h__WAVParser()
   {
@@ -125,7 +128,9 @@ ASDCP::PCM::WAVParser::h__WAVParser::OpenRead(const std::string& filename, const
 	    {
 	      AIFFHeader.FillADesc(m_ADesc, PictureRate);
 	      m_FrameBufferSize = ASDCP::PCM::CalcFrameBufferSize(m_ADesc);
-	      m_DataLength = AIFFHeader.data_len;
+	      m_BigEndian = true;
+		      m_SampleBytes = (m_ADesc.QuantizationBits + 7) / 8;
+		      m_DataLength = AIFFHeader.data_len;
 	      m_ADesc.ContainerDuration = m_DataLength / m_FrameBufferSize;
 	      m_ADesc.ChannelFormat = PCM::CF_NONE;
 	      Reset();
@@ -188,6 +193,22 @@ ASDCP::PCM::WAVParser::h__WAVParser::ReadFrame(FrameBuffer& FB)
       m_ReadCount += read_count;
       FB.Size(read_count);
       FB.FrameNumber(m_FramesRead++);
+
+      if ( m_BigEndian && m_SampleBytes > 1 )
+	{
+	  // swap each whole sample to little-endian, as ST 382 requires
+	  byte_t* sample = FB.Data();
+
+	  for ( ui32_t n = 0; n + m_SampleBytes <= read_count; n += m_SampleBytes, sample += m_SampleBytes )
+	    {
+	      for ( ui32_t a = 0, b = m_SampleBytes - 1; a < b; ++a, --b )
+		{
+		  byte_t tmp = sample[a];
+		  sample[a] = sample[b];
+		  sample[b] = tmp;
+		}
+	    }
+	}
 
       if ( read_count < FB.Capacity() )
 	{

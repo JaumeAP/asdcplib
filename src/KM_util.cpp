@@ -626,8 +626,12 @@ Kumu::read_test_BER(byte_t **buf, ui64_t test_value)
   if ( buf == 0 )
     return false;
 
-  if ( ( **buf & 0x80 ) == 0 )
-    return false;
+  if ( ( **buf & 0x80 ) == 0 ) // short form (ST 377-1 6.3.4): the byte is the value
+    {
+      ui64_t short_val = **buf;
+      *buf += 1;
+      return ( short_val == test_value );
+    }
 
   ui64_t val = 0;
   ui8_t ber_size = ( **buf & 0x0f ) + 1;
@@ -655,8 +659,11 @@ Kumu::read_BER(const byte_t* buf, ui64_t* val)
   if ( buf == 0 || val == 0 )
     return false;
 
-  if ( ( *buf & 0x80 ) == 0 )
-    return false;
+  if ( ( *buf & 0x80 ) == 0 ) // short form (ST 377-1 6.3.4): the byte is the value
+    {
+      *val = *buf;
+      return true;
+    }
 
   *val = 0;
   ber_size = ( *buf & 0x0f ) + 1;

@@ -273,7 +273,7 @@ ASDCP::AIFF::SimpleAIFFHeader::FillADesc(ASDCP::PCM::AudioDescriptor& ADesc, ASD
   ADesc.ChannelCount = numChannels;
   ADesc.AudioSamplingRate = extended_to_Rat(sampleRate);
   ADesc.QuantizationBits = sampleSize;
-  ADesc.BlockAlign = sampleSize / 8;
+  ADesc.BlockAlign = ((sampleSize + 7) / 8) * numChannels; // ST 382 7.2: nChannels x whole bytes per sample
   ADesc.AvgBps = (ui32_t) (ADesc.BlockAlign * ADesc.AudioSamplingRate.Quotient());
   ui32_t FrameBufferSize = ASDCP::PCM::CalcFrameBufferSize(ADesc);
   ADesc.ContainerDuration = data_len / FrameBufferSize;
@@ -358,7 +358,7 @@ ASDCP::AIFF::SimpleAIFFHeader::ReadFromBuffer(const byte_t* buf, ui32_t buf_len,
 	}
       else
 	{
-	  p += chunk_size;
+	  p += chunk_size + (chunk_size % 2); // an odd-sized chunk is followed by a pad byte
 	}
     }
 
