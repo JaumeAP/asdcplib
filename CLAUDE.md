@@ -47,7 +47,7 @@ Only from this repository. A new library version is a new tag and a new release;
 - `asdcp-info -c` on PCM no longer passes a null `FILE*` to `fprintf`.
 - Check programs that call Kumu are linked against `libkumu` (GNU ld needs it), and `tt-xform` is built only when its source exists; `make check` builds again.
 - Essence parsers: the MPEG-2 parser initialises its frame counter and end-of-file flag and resets at the end of `OpenRead` (`ReadFrame` straight after `OpenRead` read them uninitialised), and its `Reset` drops the bytes read ahead; the WAV parser's `Reset` clears the end-of-file flag, so a second pass works. Test: `fixture-mxf-test`.
-- `wav-tst.sh` and `wav-crypt-tst.sh` extract to `extract.wav`, `plaintext.wav` and `plaintext_2398.wav`: `asdcp-test -x` without a split writes one file with exactly the name given (`WavFileWriter.h`), not the `_1.wav` the scripts expected.
+- `wav-tst.sh` and `wav-crypt-tst.sh` extract to `extract.wav`, `plaintext.wav` and `plaintext_2398.wav`: `asdcp-test -x` without a split writes one file with exactly the name given (`WavFileWriter.h`), not the `_1.wav` the scripts expected. The stereo JPEG 2000 scripts compare the left and right files they extract (they compared the mono test's leftovers), and their logs depend on the mono ones in `src/Makefile.am`, because both write the same output files: `make -j check` is safe.
 - Autotools: `LT_INIT`, vendored `m4/ax_pthread.m4` (autoconf-archive), `m4/ax_lib_openssl.m4` reads the OpenSSL 3+ version correctly and adds `lib64` only when it exists.
 
 ## CI
