@@ -466,6 +466,36 @@ test_j2k_cod()
   check(j2k_parse(j2k_frame(10, short_tile), *desc) == RESULT_RAW_FORMAT, "J2K tile: a short tile COD is rejected");
   delete desc;
 
+  // tile-part segments: the size check applies before the tile skip (COD Lcod 11 has 9 data bytes, below 10)
+  auto tile_with = [](byte_t marker, ui16_t lseg, const std::vector<byte_t>& body) {
+    std::vector<byte_t> t;
+    t.push_back(0xff); t.push_back(0x90);
+    put16(t, 10);
+    put16(t, 0);
+    put32(t, 0);
+    t.push_back(0); t.push_back(1);
+    t.push_back(0xff); t.push_back(marker);
+    put16(t, lseg);
+    t.insert(t.end(), body.begin(), body.end());
+    return t;
+  };
+
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(j2k_frame(10, tile_with(0x52, 11, std::vector<byte_t>(9, 0x33))), *desc) == RESULT_RAW_FORMAT,
+	"J2K tile: a tile COD with 9 data bytes is rejected");
+  delete desc;
+
+  // a tile QCD with one data byte is refused; a two-byte one (NL=0) is size-legal and ignored
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(j2k_frame(10, tile_with(0x5c, 3, std::vector<byte_t>(1, 0x40))), *desc) == RESULT_RAW_FORMAT,
+	"J2K tile: a tile QCD with one data byte is rejected");
+  delete desc;
+
+  desc = new JP2K::PictureDescriptor;
+  check(j2k_parse(j2k_frame(10, tile_with(0x5c, 4, std::vector<byte_t>(2, 0x40))), *desc) == RESULT_OK,
+	"J2K tile: a tile QCD with two data bytes (NL=0) parses");
+  delete desc;
+
   // a codestream with a COD and no SIZ fails instead of returning zeros
   std::vector<byte_t> n;
   n.push_back(0xff); n.push_back(0x4f);

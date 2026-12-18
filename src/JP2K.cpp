@@ -55,7 +55,7 @@ ASDCP::JP2K::GetNextMarker(const byte_t** buf, JP2K::Marker& Marker)
       Marker.m_DataSize |= *(*buf)++;
       if ( Marker.m_DataSize < 2 )  // a length below 2 would wrap the size and move the pointer far past the data
 	{
-	  DefaultLogSink().Error("Marker %04x: segment length %u is below 2\n", (unsigned)Marker.m_Type, Marker.m_DataSize + 2);
+	  DefaultLogSink().Error("Marker %04x: segment length %u is below 2\n", (unsigned)Marker.m_Type, (unsigned)Marker.m_DataSize);
 	  return ASDCP::RESULT_FORMAT;
 	}
 

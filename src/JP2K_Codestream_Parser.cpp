@@ -197,7 +197,7 @@ ASDCP::JP2K::ParseMetadataIntoDesc(const FrameBuffer& FB, PictureDescriptor& PDe
   PDesc.CorrespondingProfile.N = 0;
 
   bool seen_siz = false, seen_cod = false, seen_qcd = false;
-  // after the first SOT, only SOT and SOD matter: a tile-part COD or QCD overrides the tile, not the picture
+  // after the first SOT, each segment is still size-checked, but only SOT and SOD set anything: a tile-part COD or QCD does not replace the picture's
   bool in_tile = false;
 
   while ( p < end_p && ASDCP_SUCCESS(result) )
