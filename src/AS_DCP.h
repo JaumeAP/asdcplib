@@ -1102,6 +1102,10 @@ namespace ASDCP {
 	ui8_t  SPqcdLength;
       };
 
+      // Copies the file's CodingStyleDefault into dst: at most sizeof(dst) bytes, logging a longer
+      // value. Returns the length found in the file.
+      ui32_t CopyCodingStyleDefault(CodingStyleDefault_t& dst, const Kumu::ByteString& src);
+
       struct ExtendedCapabilities_t // ISO 15444-1 Annex A.5.2
       {
 	ui32_t  Pcap; // Pcap = 0 means that no extended capabilities are required
