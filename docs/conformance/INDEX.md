@@ -4,18 +4,54 @@ One file per standard: each normative requirement that applies to asdcplib, the 
 
 Basis column: **must** = named in the list at the top of `src/AS_DCP.h` (lines 37 to 61), so CineCert says the library implements it; **could** = not in that list, added here because the source cites it (`could` standards are good to meet, but nobody declared them). The edition declared by CineCert is shown when the audited edition differs.
 
-| Standard               | Basis | Declared edition | File                           | Scope in asdcplib                                                                 |
-| ---------------------- | ----- | ---------------- | ------------------------------ | --------------------------------------------------------------------------------- |
-| SMPTE ST 377-1:2019    | must  | 2011             | [ST377-1.md](ST377-1.md)       | MXF file format: partitions, KLV, primer, index tables, header metadata           |
-| SMPTE ST 377-4:2021    | must  | 2012             | [ST377-4.md](ST377-4.md)       | Multichannel audio labeling (MCA subdescriptors and the MCA configuration parser) |
-| SMPTE ST 379-1:2009    | must  | 2009             | [ST379-1.md](ST379-1.md)       | Generic Container: essence element keys and container labels                      |
-| SMPTE ST 381-1:2005    | must  | 2005             | [ST381-1.md](ST381-1.md)       | MPEG-2 video mapping (AS-DCP MPEG-2)                                              |
-| SMPTE ST 382:2023      | must  | 2007             | [ST382.md](ST382.md)           | Broadcast Wave / AES3 audio mapping (PCM in AS-DCP and AS-02)                     |
-| SMPTE ST 390:2011      | must  | 2011             | [ST390.md](ST390.md)           | OP-Atom operational pattern (AS-DCP track files)                                  |
-| NIST FIPS 197-upd1     | must  | -                | [FIPS197.md](FIPS197.md)       | AES-128 block cipher used for essence encryption (AS_DCP_AES.cpp)                 |
-| SMPTE ST 428-12:2013   | could | -                | [ST428-12.md](ST428-12.md)     | D-Cinema common audio channel and soundfield group labels                         |
-| SMPTE ST 2067-201:2026 | could | -                | [ST2067-201.md](ST2067-201.md) | IMF Immersive Audio Bitstream track files (AS-02 IAB)                             |
-| SMPTE ST 2098-2:2022   | could | -                | [ST2098-2.md](ST2098-2.md)     | Immersive Audio Bitstream: only the preamble and frame framing asdcplib parses    |
+| Standard                | Basis | Declared edition | File                             | Scope in asdcplib                                                                 |
+| ----------------------- | ----- | ---------------- | -------------------------------- | --------------------------------------------------------------------------------- |
+| SMPTE ST 377-1:2019     | must  | 2011             | [ST377-1.md](ST377-1.md)         | MXF file format: partitions, KLV, primer, index tables, header metadata           |
+| SMPTE ST 377-4:2021     | must  | 2012             | [ST377-4.md](ST377-4.md)         | Multichannel audio labeling (MCA subdescriptors and the MCA configuration parser) |
+| SMPTE ST 377-41:2023    | could | -                | [ST377-41.md](ST377-41.md)       | MXF multichannel audio content property values used by the MCA labels             |
+| SMPTE ST 377-42:2021    | could | -                | [ST377-42.md](ST377-42.md)       | MXF multichannel audio label controlled vocabulary used by the MCA labels         |
+| SMPTE ST 379-1:2009     | must  | 2009             | [ST379-1.md](ST379-1.md)         | Generic Container: essence element keys and container labels                      |
+| SMPTE ST 381-1:2005     | must  | 2005             | [ST381-1.md](ST381-1.md)         | MPEG-2 video mapping (AS-DCP MPEG-2)                                              |
+| SMPTE ST 382:2023       | must  | 2007             | [ST382.md](ST382.md)             | Broadcast Wave / AES3 audio mapping (PCM in AS-DCP and AS-02)                     |
+| SMPTE ST 390:2011       | must  | 2011             | [ST390.md](ST390.md)             | OP-Atom operational pattern (AS-DCP track files)                                  |
+| SMPTE ST 330:2022       | must  | 2004             | [ST330.md](ST330.md)             | UMID: material and package identifiers (UMID::EncodeString)                       |
+| SMPTE ST 336:2017       | must  | 2001             | [ST336.md](ST336.md)             | Data Encoding Protocol using KLV: the KLV layer the MXF reader and writer parse   |
+| SMPTE ST 410:2008       | could | -                | [ST410.md](ST410.md)             | Generic Stream Partition: the stream partition in the MXF file format             |
+| SMPTE ST 422:2022       | must  | 2006             | [ST422.md](ST422.md)             | JPEG 2000 codestreams in the MXF Generic Container (AS-DCP JPEG 2000, AS-02)      |
+| SMPTE ST 428-12:2013    | could | -                | [ST428-12.md](ST428-12.md)       | D-Cinema common audio channel and soundfield group labels                         |
+| SMPTE ST 429-2:2023     | must  | 2011             | [ST429-2.md](ST429-2.md)         | DCP operational constraints: the DCP rules the track files follow                 |
+| SMPTE ST 429-3:2023     | must  | 2006             | [ST429-3.md](ST429-3.md)         | Sound and picture track file (MXF for DCP audio and picture)                      |
+| SMPTE ST 429-4:2023     | must  | 2006             | [ST429-4.md](ST429-4.md)         | MXF JPEG 2000 application (JPEG 2000 picture essence in DCP)                      |
+| SMPTE ST 429-5:2023     | must  | 2009             | [ST429-5.md](ST429-5.md)         | Timed Text track file (subtitles in DCP)                                          |
+| SMPTE ST 429-6:2023     | must  | 2006             | [ST429-6.md](ST429-6.md)         | MXF track file essence encryption (AES and HMAC of essence)                       |
+| SMPTE ST 429-10:2023    | must  | 2008             | [ST429-10.md](ST429-10.md)       | Stereoscopic picture track file                                                   |
+| SMPTE ST 429-13:2009    | could | -                | [ST429-13.md](ST429-13.md)       | DCP operational constraints for additional frame rates                            |
+| SMPTE ST 429-14:2014    | must  | 2008             | [ST429-14.md](ST429-14.md)       | Aux data track file                                                               |
+| SMPTE ST 429-18:2023    | could | -                | [ST429-18.md](ST429-18.md)       | Immersive audio track file (PrivateDCData keys in AS_DCP_ATMOS.cpp)               |
+| SMPTE ST 430-6:2010     | could | -                | [ST430-6.md](ST430-6.md)         | Auditorium security messages for intra-theater communications                     |
+| SMPTE ST 2052-1:2013    | could | -                | [ST2052-1.md](ST2052-1.md)       | SMPTE-TT timed text format                                                        |
+| SMPTE ST 2065-5:2023    | could | -                | [ST2065-5.md](ST2065-5.md)       | Mapping ACES image sequences into the MXF Generic Container                       |
+| SMPTE ST 2067-2:2020    | could | -                | [ST2067-2.md](ST2067-2.md)       | Interoperable Master Format core constraints                                      |
+| SMPTE ST 2067-5:2020    | could | -                | [ST2067-5.md](ST2067-5.md)       | Interoperable Master Format essence component                                     |
+| SMPTE ST 2067-50:2018   | could | -                | [ST2067-50.md](ST2067-50.md)     | Interoperable Master Format application #5 (ACES)                                 |
+| SMPTE ST 2067-201:2026  | could | -                | [ST2067-201.md](ST2067-201.md)   | IMF Immersive Audio Bitstream track files (AS-02 IAB)                             |
+| SMPTE ST 2098-2:2022    | could | -                | [ST2098-2.md](ST2098-2.md)       | Immersive Audio Bitstream: only the preamble and frame framing asdcplib parses    |
+| SMPTE ST 2124:2020      | could | -                | [ST2124.md](ST2124.md)           | Mapping JPEG XS codestreams into the MXF Generic Container                        |
+| SMPTE RP 2057:2011      | could | -                | [RP2057.md](RP2057.md)           | Carriage of text-based metadata in MXF                                            |
+| NIST FIPS 197-upd1      | must  | -                | [FIPS197.md](FIPS197.md)         | AES-128 block cipher used for essence encryption (AS_DCP_AES.cpp)                 |
+| IETF RFC 2104           | must  | -                | [RFC2104.md](RFC2104.md)         | HMAC used for the integrity pack and the MIC (KM_sha1.cpp, AS_DCP_HMAC)           |
+| DCI DCSS v1.5.1         | -     | -                | [DCSS.md](DCSS.md)               | Track-file rules of the Digital Cinema System Specification                       |
+| DCI CTP v1.6.1          | -     | -                | [DCI-CTP.md](DCI-CTP.md)         | Compliance Test Plan, Chapter 4 (track files and tools)                           |
+| DCI HFR (2015)          | -     | -                | [DCI-HFR.md](DCI-HFR.md)         | High frame rates recommended practice (DCP frame rates)                           |
+| DCI HDR v1.2.2          | -     | -                | [DCI-HDR.md](DCI-HDR.md)         | High dynamic range addendum (DCP HDR track-file rules)                            |
+
+## Equivalent editions
+
+An edition whose text is the same as an audited one is recorded here, not as a second file. Similarity is the share of words in common (difflib, word level, without layout).
+
+| Audited edition                | Equivalent edition            | Similarity | Difference                                       |
+| ------------------------------ | ----------------------------- | ---------- | ------------------------------------------------ |
+| DCI DCSS v1.5.1 (DCSS.md)     | DCI DCSS v1.5.0               | 0.997      | Projector security text of 9.5 only              |
 
 ## Declared by CineCert, not in the matrix yet
 
@@ -23,17 +59,6 @@ These are named in `src/AS_DCP.h` and so are `must`, but have no file here. Text
 
 | Standard (declared edition) | Text in normativas                   |
 | --------------------------- | ------------------------------------ |
-| ST 429-2:2011               | other editions (2019, 2020, 2023)    |
-| ST 429-3:2006               | other editions (2007, 2023)          |
-| ST 429-4:2006               | other editions (2020, 2023)          |
-| ST 429-5:2009               | other edition (2023)                 |
-| ST 429-6:2006               | yes (2006)                           |
-| ST 429-10:2008              | yes (2008), also 2023                |
-| ST 429-14:2008              | other edition (2014; no 2008 exists) |
-| ST 330:2004                 | other edition (2022)                 |
-| ST 336:2001                 | other edition (2017)                 |
 | ST 377:2004                 | no                                   |
-| ST 422:2006                 | other edition (2022)                 |
-| RFC 2104                    | yes                                  |
 
 The MXF Interop track file, encryption and operational constraints documents are also declared and are not published.
