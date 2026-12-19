@@ -33,6 +33,11 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <KM_log.h>
 #ifdef HAVE_OPENSSL
 #include <openssl/evp.h>
+// OpenSSL before 1.1.0 names the digest context calls create and destroy.
+# if OPENSSL_VERSION_NUMBER < 0x10100000L
+#  define EVP_MD_CTX_new EVP_MD_CTX_create
+#  define EVP_MD_CTX_free EVP_MD_CTX_destroy
+# endif
 #endif
 #include <fcntl.h>
 
@@ -744,6 +749,21 @@ Kumu::FileReader::Size() const
   return 0;
 }
 
+// The MD5 state lives here so that KM_fileio.h needs no OpenSSL header.
+class Kumu::FileWriter::h__MD5
+{
+  KM_NO_COPY_CONSTRUCT(h__MD5);
+
+public:
+#ifdef HAVE_OPENSSL
+  EVP_MD_CTX* m_Context;
+  h__MD5() : m_Context(EVP_MD_CTX_new()) {}
+  ~h__MD5() { EVP_MD_CTX_free(m_Context); }
+#else
+  h__MD5() {}
+#endif
+};
+
 // these are declared here instead of in the header file
 // because we have a mem_ptr that is managing a hidden class
 Kumu::FileWriter::FileWriter()
@@ -772,21 +792,6 @@ Kumu::FileWriter::Writev(const byte_t* buf, ui32_t buf_len)
 
   return RESULT_OK;
 }
-
-// The MD5 state lives here so that KM_fileio.h needs no OpenSSL header.
-class Kumu::FileWriter::h__MD5
-{
-  KM_NO_COPY_CONSTRUCT(h__MD5);
-
-public:
-#ifdef HAVE_OPENSSL
-  EVP_MD_CTX* m_Context;
-  h__MD5() : m_Context(EVP_MD_CTX_new()) {}
-  ~h__MD5() { EVP_MD_CTX_free(m_Context); }
-#else
-  h__MD5() {}
-#endif
-};
 
 // Without OpenSSL there is no MD5: hashing stays off and StopHashing() returns an empty string.
 void
@@ -1049,9 +1054,13 @@ Kumu::FileReader::Read(byte_t* buf, ui32_t buf_len, ui32_t* read_count) const
   UINT prev = ::SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOOPENFILEERRORBOX);
   ui32_t total = 0;
   while (total < buf_len) {
-    DWORD tmp_count;
-    if ( ::ReadFile(m_Handle, buf, buf_len, &tmp_count, NULL) == 0 )
-      result = Kumu::RESULT_READFAIL;
+    // Each pass reads into the rest of buf, so total never exceeds buf_len.
+    DWORD tmp_count = 0;
+    if ( ::ReadFile(m_Handle, buf + total, buf_len - total, &tmp_count, NULL) == 0 )
+      {
+	result = Kumu::RESULT_READFAIL;
+	break;
+      }
 
     if (tmp_count == 0) {
       // EOF
@@ -1063,7 +1072,7 @@ Kumu::FileReader::Read(byte_t* buf, ui32_t buf_len, ui32_t* read_count) const
 
   ::SetErrorMode(prev);
 
-  if ( total == 0 ) /* EOF */
+  if ( KM_SUCCESS(result) && total == 0 ) /* EOF */
     result = Kumu::RESULT_ENDOFFILE;
 
   if ( KM_SUCCESS(result) )
