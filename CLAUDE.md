@@ -48,12 +48,11 @@ Only from this repository. A new library version is a new tag and a new release;
 
 ## Build recipe (gate)
 
-The build-rules gate runs these lines in order, one program per line, from the repository root. The `rm` line deletes OpenSSL shared libraries from the prefix `/Users/Claude/trabajos/openssl-3.5.10/install/lib`, which every consumer of that prefix uses: build from a copy if others link it dynamically. Without it, libtool links the dylibs and the library loads that OpenSSL at run time.
+The build-rules gate runs these lines in order, one program per line, from the repository root. Before `make`, delete by hand `libcrypto.dylib`, `libcrypto.3.dylib`, `libssl.dylib` and `libssl.3.dylib` from `/Users/Claude/trabajos/openssl-3.5.10/install/lib`, from a copy of the prefix if other consumers link it dynamically: otherwise libtool links the dylibs and the library loads that OpenSSL at run time. Never in the gate, which runs on every push.
 
 The gate cannot check these two things, so they are checked by hand: `make` must print no "built for newer 'macOS' version" warning, and `otool -L` on `src/.libs/libkumu-*.dylib` and `src/.libs/libasdcp-*.dylib` must show no OpenSSL or Xerces-C.
 
 Origin recipe: env MACOSX_DEPLOYMENT_TARGET=11.0 autoreconf -if
 Origin recipe: env MACOSX_DEPLOYMENT_TARGET=11.0 ./configure --enable-as-02 --enable-dev-headers --with-xerces=/Users/Claude/trabajos/xerces-3.3.0-11.0/install --with-openssl=/Users/Claude/trabajos/openssl-3.5.10/install CPPFLAGS=-I/Users/Claude/osx-environment/arm64/11.0/include LIBS="-framework CoreServices"
-Origin recipe: rm -f /Users/Claude/trabajos/openssl-3.5.10/install/lib/libcrypto.dylib /Users/Claude/trabajos/openssl-3.5.10/install/lib/libcrypto.3.dylib /Users/Claude/trabajos/openssl-3.5.10/install/lib/libssl.dylib /Users/Claude/trabajos/openssl-3.5.10/install/lib/libssl.3.dylib
 Origin recipe: env MACOSX_DEPLOYMENT_TARGET=11.0 make
 Origin recipe: env MACOSX_DEPLOYMENT_TARGET=11.0 make check
