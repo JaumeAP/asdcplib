@@ -32,7 +32,7 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef _KM_PRNG_H_
 #define _KM_PRNG_H_
 
-#include <KM_util.h>
+#include "KM_util.h"
 
 namespace Kumu
 {
@@ -45,6 +45,7 @@ namespace Kumu
       ~FortunaRNG();
       const byte_t* FillRandom(byte_t* buf, ui32_t len);
       const byte_t* FillRandom(ByteString&);
+      void Reset();
     };
 
 

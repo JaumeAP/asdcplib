@@ -31,6 +31,14 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <KM_fileio.h>
 #include <KM_log.h>
+#ifdef HAVE_OPENSSL
+#include <openssl/evp.h>
+// OpenSSL before 1.1.0 names the digest context calls create and destroy.
+# if OPENSSL_VERSION_NUMBER < 0x10100000L
+#  define EVP_MD_CTX_new EVP_MD_CTX_create
+#  define EVP_MD_CTX_free EVP_MD_CTX_destroy
+# endif
+#endif
 #include <fcntl.h>
 
 #include <assert.h>
@@ -95,7 +103,13 @@ do_stat(const char* path, fstat_t* stat_info)
 #ifdef KM_WIN32
   UINT prev = ::SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOOPENFILEERRORBOX);
 
+#ifdef KM_WIN32_UTF8
+  ByteString wb_filename;
+  utf8_to_wbstr(path, wb_filename);
+  if ( _wstati64((wchar_t*)wb_filename.RoData(), stat_info) == (__int64)-1 )
+#else
   if ( _stati64(path, stat_info) == (__int64)-1 )
+#endif
     result = Kumu::RESULT_FILEOPEN;
 
   ::SetErrorMode( prev );
@@ -407,7 +421,7 @@ std::string
 Kumu::PathGetExtension(const std::string& Path)
 {
   std::string Basename = PathBasename(Path);
-  const char* p = strrchr(Basename.c_str(), '.'); 
+  const char* p = strrchr(Basename.c_str(), '.');
 
   if ( p++ == 0 )
     return "";
@@ -420,7 +434,7 @@ std::string
 Kumu::PathSetExtension(const std::string& Path, const std::string& Extension) // empty extension removes
 {
   std::string Basename = PathBasename(Path);
-  const char* p = strrchr(Basename.c_str(), '.'); 
+  const char* p = strrchr(Basename.c_str(), '.');
 
   if ( p != 0 )
     Basename = Basename.substr(0, p - Basename.c_str());
@@ -482,7 +496,7 @@ Kumu::PathResolveLinks(const std::string& link_path, std::string& resolved_path,
 	      DefaultLogSink().Error("%s: readlink: %s\n", next_link.c_str(), strerror(errno));
 	      return false;
 	    }
-	  
+
 	  assert(link_size < MaxFilePath);
 	  link_buf[link_size] = 0;
 	  std::string tmp_path;
@@ -550,7 +564,7 @@ Kumu::FindInPath(const IPathMatch& Pattern, const std::string& SearchDir,
 
 	  if ( PathIsDirectory(tmp_path.c_str()) )
 	    FindInPath(Pattern, tmp_path, FoundPaths, one_shot, separator);
-	  
+
 	  else if ( Pattern.Match(name_buf) )
 	    {
 	      FoundPaths.push_back(SearchDir + separator + name_buf);
@@ -735,9 +749,26 @@ Kumu::FileReader::Size() const
   return 0;
 }
 
+// The MD5 state lives here so that KM_fileio.h needs no OpenSSL header.
+class Kumu::FileWriter::h__MD5
+{
+  KM_NO_COPY_CONSTRUCT(h__MD5);
+
+public:
+#ifdef HAVE_OPENSSL
+  EVP_MD_CTX* m_Context;
+  h__MD5() : m_Context(EVP_MD_CTX_new()) {}
+  ~h__MD5() { EVP_MD_CTX_free(m_Context); }
+#else
+  h__MD5() {}
+#endif
+};
+
 // these are declared here instead of in the header file
 // because we have a mem_ptr that is managing a hidden class
-Kumu::FileWriter::FileWriter() {}
+Kumu::FileWriter::FileWriter()
+  : m_Hashing(false)
+{}
 Kumu::FileWriter::~FileWriter() {}
 
 //
@@ -760,6 +791,77 @@ Kumu::FileWriter::Writev(const byte_t* buf, ui32_t buf_len)
   iov->m_Count++;
 
   return RESULT_OK;
+}
+
+// Without OpenSSL there is no MD5: hashing stays off and StopHashing() returns an empty string.
+void
+Kumu::FileWriter::StartHashing()
+{
+#ifdef HAVE_OPENSSL
+  m_MD5.set(new h__MD5);
+  m_Hashing = m_MD5->m_Context != 0
+    && EVP_DigestInit_ex(m_MD5->m_Context, EVP_md5(), 0) == 1;
+#else
+  m_Hashing = false;
+#endif
+}
+
+void
+Kumu::FileWriter::MaybeHash(void const * data, int size)
+{
+#ifdef HAVE_OPENSSL
+  if (m_Hashing && size > 0)
+    {
+      m_Hashing = EVP_DigestUpdate(m_MD5->m_Context, data, size) == 1;
+    }
+#else
+  (void)data;
+  (void)size;
+#endif
+}
+
+std::string
+Kumu::FileWriter::StopHashing()
+{
+  if ( ! m_Hashing )
+    return std::string();
+
+  m_Hashing = false;
+
+  unsigned char digest[16];
+#ifdef HAVE_OPENSSL
+  unsigned int digest_length = 0;
+  if ( EVP_DigestFinal_ex(m_MD5->m_Context, digest, &digest_length) != 1 || digest_length != sizeof(digest) )
+    return std::string();
+#else
+  return std::string();
+#endif
+
+  char buffer[33];
+  snprintf(
+	  buffer,
+	  33,
+	  //  1   2   3   4   5   6   7   8   9  10  11  12  13  14  15  16
+	  "%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x%02x",
+	  digest[0],
+	  digest[1],
+	  digest[2],
+	  digest[3],
+	  digest[4],
+	  digest[5],
+	  digest[6],
+	  digest[7],
+	  digest[8],
+	  digest[9],
+	  digest[10],
+	  digest[11],
+	  digest[12],
+	  digest[13],
+	  digest[14],
+	  digest[15]
+	  );
+
+  return buffer;
 }
 
 Kumu::FileReader::FileReader()
@@ -857,10 +959,17 @@ Kumu::FileReader::OpenRead(const std::string& filename) const
 			  NULL                           // no template file
 			  );
 
+  const HRESULT last_error = GetLastError();
+
   ::SetErrorMode(prev);
 
-  return ( m_Handle == INVALID_HANDLE_VALUE ) ?
-    Kumu::RESULT_FILEOPEN : Kumu::RESULT_OK;
+  if (m_Handle == INVALID_HANDLE_VALUE)
+    {
+      DefaultLogSink().Error("CreateFileW failed: %lu", last_error);
+      return Kumu::Result_t(Kumu::RESULT_FILEOPEN, last_error);
+    }
+
+  return Kumu::RESULT_OK;
 }
 
 //
@@ -896,8 +1005,8 @@ Kumu::FileReader::Seek(Kumu::fpos_t position, SeekPos_t whence) const
   if ( (LastError != NO_ERROR
 	&& (in.LowPart == INVALID_SET_FILE_POINTER
 	    || in.LowPart == ERROR_NEGATIVE_SEEK )) )
-    return Kumu::RESULT_READFAIL;
-  
+    return Kumu::Result_t(Kumu::RESULT_READFAIL, LastError);
+
   return Kumu::RESULT_OK;
 }
 
@@ -920,7 +1029,7 @@ Kumu::FileReader::Tell(Kumu::fpos_t* pos) const
   if ( (LastError != NO_ERROR
 	&& (in.LowPart == INVALID_SET_FILE_POINTER
 	    || in.LowPart == ERROR_NEGATIVE_SEEK )) )
-    return Kumu::RESULT_READFAIL;
+    return Kumu::Result_t(Kumu::RESULT_READFAIL, LastError);
 
   *pos = (Kumu::fpos_t)in.QuadPart;
   return Kumu::RESULT_OK;
@@ -932,7 +1041,6 @@ Kumu::FileReader::Read(byte_t* buf, ui32_t buf_len, ui32_t* read_count) const
 {
   KM_TEST_NULL_L(buf);
   Result_t result = Kumu::RESULT_OK;
-  DWORD    tmp_count;
   ui32_t tmp_int;
 
   if ( read_count == 0 )
@@ -942,18 +1050,33 @@ Kumu::FileReader::Read(byte_t* buf, ui32_t buf_len, ui32_t* read_count) const
 
   if ( m_Handle == INVALID_HANDLE_VALUE )
     return Kumu::RESULT_FILEOPEN;
-  
+
   UINT prev = ::SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOOPENFILEERRORBOX);
-  if ( ::ReadFile(m_Handle, buf, buf_len, &tmp_count, NULL) == 0 )
-    result = Kumu::RESULT_READFAIL;
+  ui32_t total = 0;
+  while (total < buf_len) {
+    // Each pass reads into the rest of buf, so total never exceeds buf_len.
+    DWORD tmp_count = 0;
+    if ( ::ReadFile(m_Handle, buf + total, buf_len - total, &tmp_count, NULL) == 0 )
+      {
+	result = Kumu::RESULT_READFAIL;
+	break;
+      }
+
+    if (tmp_count == 0) {
+      // EOF
+      break;
+    }
+
+    total += tmp_count;
+  }
 
   ::SetErrorMode(prev);
 
-  if ( tmp_count == 0 ) /* EOF */
+  if ( KM_SUCCESS(result) && total == 0 ) /* EOF */
     result = Kumu::RESULT_ENDOFFILE;
 
   if ( KM_SUCCESS(result) )
-    *read_count = tmp_count;
+    *read_count = total;
 
   return result;
 }
@@ -995,14 +1118,61 @@ Kumu::FileWriter::OpenWrite(const std::string& filename)
 			  NULL                           // no template file
 			  );
 
+  const HRESULT last_error = GetLastError();
+
   ::SetErrorMode(prev);
 
-  if ( m_Handle == INVALID_HANDLE_VALUE )
-    return Kumu::RESULT_FILEOPEN;
-  
+  if (m_Handle == INVALID_HANDLE_VALUE)
+    {
+      DefaultLogSink().Error("CreateFileW failed: %lu\n", last_error);
+      return Kumu::Result_t(Kumu::RESULT_FILEOPEN, last_error);
+    }
+
   m_IOVec = new h__iovec;
   return Kumu::RESULT_OK;
 }
+
+
+/** @param filename File name (UTF-8 encoded) */
+Kumu::Result_t
+Kumu::FileWriter::OpenModify(const std::string& filename)
+{
+  m_Filename = filename;
+
+  // suppress popup window on error
+  UINT prev = ::SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOOPENFILEERRORBOX);
+
+  int const wn = MultiByteToWideChar(CP_UTF8, 0, filename.c_str(), -1, 0, 0);
+  wchar_t* buffer = new wchar_t[wn];
+  if (MultiByteToWideChar(CP_UTF8, 0, filename.c_str(), -1, buffer, wn) == 0) {
+    delete[] buffer;
+    return Kumu::RESULT_FAIL;
+  }
+
+  m_Handle = ::CreateFileW(buffer,
+			  (GENERIC_WRITE|GENERIC_READ),  // open for reading
+			  FILE_SHARE_READ,               // share for reading
+			  NULL,                          // no security
+			  OPEN_ALWAYS,                   // don't truncate existing
+			  FILE_ATTRIBUTE_NORMAL,         // normal file
+			  NULL                           // no template file
+			  );
+
+  delete[] buffer;
+  const HRESULT last_error = GetLastError();
+
+  ::SetErrorMode(prev);
+
+  if (m_Handle == INVALID_HANDLE_VALUE)
+    {
+      DefaultLogSink().Error("CreateFileW failed: %lu\n", last_error);
+      return Kumu::Result_t(Kumu::RESULT_FILEOPEN, last_error);
+    }
+
+  m_IOVec = new h__iovec;
+  return Kumu::RESULT_OK;
+}
+
 
 //
 Kumu::Result_t
@@ -1032,12 +1202,15 @@ Kumu::FileWriter::Writev(ui32_t* bytes_written)
 				   (DWORD*)&tmp_count,
 				   NULL);
 
+      const auto last_error = GetLastError();
       if ( wr_result == 0 || tmp_count != iov->m_iovec[i].iov_len)
 	{
-	  result = Kumu::RESULT_WRITEFAIL;
+	  DefaultLogSink().Error("Writev failed (%d) (%d)", wr_result, last_error);
+	  result = Kumu::Result_t(Kumu::RESULT_WRITEFAIL, last_error);
 	  break;
 	}
 
+      MaybeHash(iov->m_iovec[i].iov_base, iov->m_iovec[i].iov_len);
       *bytes_written += tmp_count;
     }
 
@@ -1066,7 +1239,12 @@ Kumu::FileWriter::Write(const byte_t* buf, ui32_t buf_len, ui32_t* bytes_written
   ::SetErrorMode(prev);
 
   if ( result == 0 || *bytes_written != buf_len )
-    return Kumu::RESULT_WRITEFAIL;
+    {
+      DefaultLogSink().Error("WriteFile failed (%d)", result);
+      return Kumu::RESULT_WRITEFAIL;
+    }
+
+  MaybeHash(buf, buf_len);
 
   return Kumu::RESULT_OK;
 }
@@ -1128,12 +1306,11 @@ Kumu::FileReader::Tell(Kumu::fpos_t* pos) const
   return RESULT_OK;
 }
 
-//
+// Read from the file into buf, retrying until buf is full or an error occurs
 Kumu::Result_t
 Kumu::FileReader::Read(byte_t* buf, ui32_t buf_len, ui32_t* read_count) const
 {
   KM_TEST_NULL_L(buf);
-  i32_t  tmp_count = 0;
   ui32_t tmp_int = 0;
 
   if ( read_count == 0 )
@@ -1144,11 +1321,25 @@ Kumu::FileReader::Read(byte_t* buf, ui32_t buf_len, ui32_t* read_count) const
   if ( m_Handle == -1L )
     return RESULT_FILEOPEN;
 
-  if ( (tmp_count = read(m_Handle, buf, buf_len)) == -1L )
-    return RESULT_READFAIL;
+  ui32_t total = 0;
+  while (total < buf_len) {
+    ssize_t const n = read(m_Handle, buf + total, buf_len - total);
+    if (n == -1) {
+      if (errno == EINTR) {
+	// Interrupted
+        continue;
+      }
+      return RESULT_READFAIL;
+    }
+    if (n == 0) {
+      // EOF
+      break;
+    }
+    total += n;
+  }
 
-  *read_count = tmp_count;
-  return (tmp_count == 0 ? RESULT_ENDOFFILE : RESULT_OK);
+  *read_count = total;
+  return (total == 0 ? RESULT_ENDOFFILE : RESULT_OK);
 }
 
 //------------------------------------------------------------------------------------------
@@ -1164,7 +1355,7 @@ Kumu::FileWriter::OpenWrite(const std::string& filename)
   if ( m_Handle == -1L )
     {
       DefaultLogSink().Error("Error opening file %s: %s\n", filename.c_str(), strerror(errno));
-      return RESULT_FILEOPEN;
+      return Kumu::Result_t(RESULT_FILEOPEN, errno);
     }
 
   m_IOVec = new h__iovec;
@@ -1181,7 +1372,7 @@ Kumu::FileWriter::OpenModify(const std::string& filename)
   if ( m_Handle == -1L )
     {
       DefaultLogSink().Error("Error opening file %s: %s\n", filename.c_str(), strerror(errno));
-      return RESULT_FILEOPEN;
+      return Kumu::Result_t(RESULT_FILEOPEN, errno);
     }
 
   m_IOVec = new h__iovec;
@@ -1207,12 +1398,20 @@ Kumu::FileWriter::Writev(ui32_t* bytes_written)
     total_size += iov->m_iovec[i].iov_len;
 
   int write_size = writev(m_Handle, iov->m_iovec, iov->m_Count);
-  
+
   if ( write_size == -1L || write_size != total_size )
-    return RESULT_WRITEFAIL;
+    {
+      DefaultLogSink().Error("writev failed (%d)", errno);
+      return Kumu::Result_t(RESULT_WRITEFAIL, errno);
+    }
+
+  for (int i = 0; i < iov->m_Count; ++i)
+    {
+      MaybeHash(iov->m_iovec[i].iov_base, iov->m_iovec[i].iov_len);
+    }
 
   iov->m_Count = 0;
-  *bytes_written = write_size;  
+  *bytes_written = write_size;
   return RESULT_OK;
 }
 
@@ -1232,8 +1431,12 @@ Kumu::FileWriter::Write(const byte_t* buf, ui32_t buf_len, ui32_t* bytes_written
   int write_size = write(m_Handle, buf, buf_len);
 
   if ( write_size == -1L || (ui32_t)write_size != buf_len )
-    return RESULT_WRITEFAIL;
+    {
+      DefaultLogSink().Error("write failed (%d)", errno);
+      return Kumu::Result_t(RESULT_WRITEFAIL, errno);
+    }
 
+  MaybeHash(buf, buf_len);
   *bytes_written = write_size;
   return RESULT_OK;
 }
@@ -1329,7 +1532,7 @@ Kumu::ReadFileIntoObject(const std::string& Filename, Kumu::IArchive& Object, ui
 
       if ( KM_SUCCESS(result) )
 	result = Reader.Read(Buffer.Data(), file_size, &read_count);
-    
+
       if ( KM_SUCCESS(result) )
 	{
 	  assert(file_size == read_count);
@@ -1362,6 +1565,10 @@ Kumu::WriteObjectIntoFile(const Kumu::IArchive& Object, const std::string& Filen
 	  Buffer.Length(MemWriter.Length());
 	  result = Writer.OpenWrite(Filename);
 	}
+      else
+	{
+          DefaultLogSink().Error("Object.Archive() failed in WriteObjectIntoFile()");
+	}
 
       if ( KM_SUCCESS(result) )
 	result = Writer.Write(Buffer.RoData(), Buffer.Length(), &write_count);
@@ -1389,16 +1596,16 @@ Kumu::ReadFileIntoBuffer(const std::string& Filename, Kumu::ByteString& Buffer, 
 
       if ( KM_SUCCESS(result) )
 	result = Reader.Read(Buffer.Data(), file_size, &read_count);
-    
+
       if ( KM_SUCCESS(result) )
 	{
-	  if ( file_size != read_count) 
+	  if ( file_size != read_count)
 	    return RESULT_READFAIL;
 
 	  Buffer.Length(read_count);
 	}
     }
-  
+
   return result;
 }
 
@@ -1414,8 +1621,11 @@ Kumu::WriteBufferIntoFile(const Kumu::ByteString& Buffer, const std::string& Fil
   if ( KM_SUCCESS(result) )
     result = Writer.Write(Buffer.RoData(), Buffer.Length(), &write_count);
 
-  if ( KM_SUCCESS(result) && Buffer.Length() != write_count) 
-    return RESULT_WRITEFAIL;
+  if ( KM_SUCCESS(result) && Buffer.Length() != write_count)
+    {
+      DefaultLogSink().Error("WriteBufferIntoFile failed (%d)", result.Value());
+      return RESULT_WRITEFAIL;
+    }
 
   return result;
 }
@@ -1454,7 +1664,7 @@ Kumu::DirScanner::Open(const std::string& dirname)
 	  break;
 	default:
 	  DefaultLogSink().Error("DirScanner::Open(%s): %s\n", dirname.c_str(), strerror(errno));
-	  result = RESULT_FAIL;
+	  result = Kumu::Result_t(RESULT_FAIL, errno);
 	  break;
 	}
     }
@@ -1478,7 +1688,7 @@ Kumu::DirScanner::Close()
 	return RESULT_STATE;
       default:
 	DefaultLogSink().Error("DirScanner::Close(): %s\n", strerror(errno));
-	return RESULT_FAIL;
+	return Kumu::Result_t(RESULT_FAIL, errno);
       }
   }
 
@@ -1542,7 +1752,7 @@ Kumu::DirScannerEx::Open(const std::string& dirname)
 	  break;
 	default:
 	  DefaultLogSink().Error("DirScanner::Open(%s): %s\n", dirname.c_str(), strerror(errno));
-	  result = RESULT_FAIL;
+	  result = Kumu::Result_t(RESULT_FAIL, errno);
 	  break;
 	}
     }
@@ -1572,7 +1782,7 @@ Kumu::DirScannerEx::Close()
 
 	default:
 	  DefaultLogSink().Error("DirScanner::Close(): %s\n", strerror(errno));
-	  return RESULT_FAIL;
+	  return Kumu::Result_t(RESULT_FAIL, errno);
 	}
     }
 
@@ -1623,7 +1833,7 @@ Kumu::DirScannerEx::GetNext(std::string& next_item_name, DirectoryEntryType_t& n
     default:
       next_item_type = DET_DEV;
     }
-#else // __sun 
+#else // __sun
   switch ( entry->d_type )
     {
     case DT_DIR:
@@ -1679,7 +1889,7 @@ Kumu::CreateDirectoriesInPath(const std::string& Path)
 	    {
 	      DefaultLogSink().Error("CreateDirectoriesInPath mkdir %s: %s\n",
 				     tmp_path.c_str(), strerror(errno));
-	      return RESULT_DIR_CREATE;
+	      return Kumu::Result_t(RESULT_DIR_CREATE, errno);
 	    }
 	}
     }
@@ -1707,7 +1917,7 @@ Kumu::DeleteFile(const std::string& filename)
     }
 
   DefaultLogSink().Error("DeleteFile %s: %s\n", filename.c_str(), strerror(errno));
-  return RESULT_FAIL;
+  return Kumu::Result_t(RESULT_FAIL, errno);
 }
 
 namespace Kumu
@@ -1739,7 +1949,7 @@ h__DeletePath(const std::string& pathname)
 	      {
 		if ( next_file[1] ==  0 )
 		  continue; // don't delete 'this'
-		
+
 		if ( next_file[1] == '.' && next_file[2] ==  0 )
 		  continue; // don't delete 'this' parent
 	      }
@@ -1766,7 +1976,7 @@ h__DeletePath(const std::string& pathname)
 
 	    default:
 	      DefaultLogSink().Error("DeletePath %s: %s\n", pathname.c_str(), strerror(errno));
-	      result = RESULT_FAIL;
+	      result = Kumu::Result_t(RESULT_FAIL, errno);
 	    }
 	}
     }
@@ -1833,7 +2043,7 @@ Kumu::FreeSpaceForPath(const std::string& path, Kumu::fsize_t& free_space, Kumu:
   HRESULT last_error = ::GetLastError();
 
   DefaultLogSink().Error("FreeSpaceForPath GetDiskFreeSpaceEx %s: %lu\n", path.c_str(), last_error);
-  return RESULT_FAIL;
+  return Result_t(RESULT_FAIL, last_error);
 #else // KM_WIN32
   struct statfs s;
 
@@ -1873,10 +2083,10 @@ Kumu::FreeSpaceForPath(const std::string& path, Kumu::fsize_t& free_space, Kumu:
     }
 
   DefaultLogSink().Error("FreeSpaceForPath statfs %s: %s\n", path.c_str(), strerror(errno));
-  return RESULT_FAIL;
-#endif // __sun 
+  return Kumu::Result_t(RESULT_FAIL, errno);
+#endif // __sun
 #endif // KM_WIN32
-} 
+}
 
 
 //

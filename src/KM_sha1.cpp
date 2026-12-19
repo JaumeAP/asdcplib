@@ -55,7 +55,6 @@ SHA1Transform(
     } CHAR64LONG16;
 
     ui32_t a, b, c, d, e;
-    size_t i;
     CHAR64LONG16 block[1];      /* use array to appear as a pointer */
 
     // buffer may be unaligned: copy bytes instead of loading it as ui64_t.

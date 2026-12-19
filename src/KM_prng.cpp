@@ -36,11 +36,15 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <KM_mutex.h>
 #include <string.h>
 #include <assert.h>
+#include <random>
 
 #ifdef HAVE_OPENSSL
 # define ENABLE_FIPS_186
 # include <openssl/bn.h>
 #endif // HAVE_OPENSSL
+#if HAVE_VALGRIND_MEMCHECK_H
+#include <valgrind/memcheck.h>
+#endif
 
 using namespace Kumu;
 
@@ -68,6 +72,10 @@ namespace{
       AES_ctx   m_Context;
       byte_t    m_ctr_buf[RNG_BLOCK_SIZE];
       Mutex     m_Lock;
+      // Test sequence for dcpomatic_test. The top byte of each std::mt19937 output is the
+      // byte boost::random::uniform_int_distribution<>(0, 255) gave with Boost's mt19937, so
+      // the test sequence is unchanged without the Boost dependency.
+      std::mt19937 _test_rng;
 
       h__RNG()
       {
@@ -94,6 +102,10 @@ namespace{
           result = URandom.Read(rng_key, RNG_KEY_SIZE, &read_count);
         }
 
+#if HAVE_VALGRIND_MEMCHECK_H
+        VALGRIND_MAKE_MEM_DEFINED(rng_key, RNG_KEY_SIZE);
+#endif
+
           if ( KM_FAILURE(result) )
         DefaultLogSink().Error("Error opening random device: %s\n", DEV_URANDOM);
 
@@ -101,8 +113,9 @@ namespace{
         } // end AutoMutex context
 
         set_key(rng_key);
+	reset();
       }
-        
+
       //
       void
       set_key(const byte_t* key_fodder)
@@ -116,11 +129,19 @@ namespace{
         SHA1_Update(&SHA, key_fodder, RNG_KEY_SIZE);
         SHA1_Final(sha_buf, &SHA);
 
+#if HAVE_VALGRIND_MEMCHECK_H
+        /* I think AES_set_encryt_key will read 32 bytes from sha_buf
+         * even though it's only 20 bytes long, which seems dubious.
+         */
+        VALGRIND_MAKE_MEM_DEFINED (sha_buf, RNG_KEY_SIZE);
+        VALGRIND_MAKE_MEM_DEFINED (&m_Context, sizeof(m_Context));
+#endif
+
         AutoMutex Lock(m_Lock);
         AES_init_ctx(&m_Context, sha_buf);
         Kumu::i2p<ui32_t>(1, m_ctr_buf + 12);
       }
-        
+
       //
       void
       fill_rand(byte_t* buf, ui32_t len)
@@ -136,7 +157,7 @@ namespace{
         Kumu::i2p<ui32_t>(Kumu::cp2i<ui32_t>(m_ctr_buf + 12) + 1, m_ctr_buf + 12);
         gen_count += RNG_BLOCK_SIZE;
           }
-                
+
         if ( len != gen_count ) // partial count needed?
           {
         byte_t tmp[RNG_BLOCK_SIZE];
@@ -144,7 +165,22 @@ namespace{
         AES_encrypt(&m_Context, tmp);
         memcpy(buf + gen_count, tmp, len - gen_count);
           }
+
+	if (dcpomatic_test)
+	  {
+	    for (unsigned int i = 0; i < len; ++i)
+	      buf[i] = static_cast<byte_t>(_test_rng() >> 24);
+	  }
+
+#if HAVE_VALGRIND_MEMCHECK_H
+        VALGRIND_MAKE_MEM_DEFINED (buf, len);
+#endif
       }
+
+      void reset()
+        {
+	  _test_rng.seed(1);
+	}
     };
 }
 
@@ -172,6 +208,10 @@ Kumu::FortunaRNG::FillRandom(byte_t* buf, ui32_t len)
   assert(s_RNG);
   const byte_t* front_of_buffer = buf;
 
+#if HAVE_VALGRIND_MEMCHECK_H
+  auto const original_len = len;
+#endif
+
   while ( len )
     {
       // 2^20 bytes max per seeding, use 2^19 to save
@@ -180,13 +220,17 @@ Kumu::FortunaRNG::FillRandom(byte_t* buf, ui32_t len)
       s_RNG->fill_rand(buf, gen_size);
       buf += gen_size;
       len -= gen_size;
-	  
+
       // re-seed the generator
       byte_t rng_key[RNG_KEY_SIZE];
       s_RNG->fill_rand(rng_key, RNG_KEY_SIZE);
       s_RNG->set_key(rng_key);
   }
-  
+
+#if HAVE_VALGRIND_MEMCHECK_H
+  VALGRIND_MAKE_MEM_DEFINED(front_of_buffer, original_len);
+#endif
+
   return front_of_buffer;
 }
 
@@ -199,6 +243,12 @@ Kumu::FortunaRNG::FillRandom(Kumu::ByteString& Buffer)
   return Buffer.Data();
 }
 
+
+void
+Kumu::FortunaRNG::Reset()
+{
+  s_RNG->reset();
+}
 
 //------------------------------------------------------------------------------------------
 
