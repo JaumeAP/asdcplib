@@ -34,7 +34,6 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include "KM_util.h"
 #include <string>
-#include <openssl/md5.h>
 
 #ifdef KM_WIN32
 # include <io.h>
@@ -382,7 +381,8 @@ namespace Kumu
       mem_ptr<h__iovec>  m_IOVec;
       KM_NO_COPY_CONSTRUCT(FileWriter);
       bool m_Hashing;
-      MD5_CTX m_MD5Context;
+      class h__MD5;
+      mem_ptr<h__MD5> m_MD5;
 
     public:
       FileWriter();

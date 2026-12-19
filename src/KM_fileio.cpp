@@ -31,6 +31,9 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #include <KM_fileio.h>
 #include <KM_log.h>
+#ifdef HAVE_OPENSSL
+#include <openssl/evp.h>
+#endif
 #include <fcntl.h>
 
 #include <assert.h>
@@ -770,29 +773,64 @@ Kumu::FileWriter::Writev(const byte_t* buf, ui32_t buf_len)
   return RESULT_OK;
 }
 
+// The MD5 state lives here so that KM_fileio.h needs no OpenSSL header.
+class Kumu::FileWriter::h__MD5
+{
+  KM_NO_COPY_CONSTRUCT(h__MD5);
+
+public:
+#ifdef HAVE_OPENSSL
+  EVP_MD_CTX* m_Context;
+  h__MD5() : m_Context(EVP_MD_CTX_new()) {}
+  ~h__MD5() { EVP_MD_CTX_free(m_Context); }
+#else
+  h__MD5() {}
+#endif
+};
+
+// Without OpenSSL there is no MD5: hashing stays off and StopHashing() returns an empty string.
 void
 Kumu::FileWriter::StartHashing()
 {
-  m_Hashing = true;
-  MD5_Init(&m_MD5Context);
+#ifdef HAVE_OPENSSL
+  m_MD5.set(new h__MD5);
+  m_Hashing = m_MD5->m_Context != 0
+    && EVP_DigestInit_ex(m_MD5->m_Context, EVP_md5(), 0) == 1;
+#else
+  m_Hashing = false;
+#endif
 }
 
 void
 Kumu::FileWriter::MaybeHash(void const * data, int size)
 {
-  if (m_Hashing)
+#ifdef HAVE_OPENSSL
+  if (m_Hashing && size > 0)
     {
-      MD5_Update (&m_MD5Context, data, size);
+      m_Hashing = EVP_DigestUpdate(m_MD5->m_Context, data, size) == 1;
     }
+#else
+  (void)data;
+  (void)size;
+#endif
 }
 
 std::string
 Kumu::FileWriter::StopHashing()
 {
+  if ( ! m_Hashing )
+    return std::string();
+
   m_Hashing = false;
 
-  unsigned char digest[MD5_DIGEST_LENGTH];
-  MD5_Final (digest, &m_MD5Context);
+  unsigned char digest[16];
+#ifdef HAVE_OPENSSL
+  unsigned int digest_length = 0;
+  if ( EVP_DigestFinal_ex(m_MD5->m_Context, digest, &digest_length) != 1 || digest_length != sizeof(digest) )
+    return std::string();
+#else
+  return std::string();
+#endif
 
   char buffer[33];
   snprintf(

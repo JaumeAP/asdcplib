@@ -36,7 +36,7 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <KM_mutex.h>
 #include <string.h>
 #include <assert.h>
-#include <boost/random.hpp>
+#include <random>
 
 #ifdef HAVE_OPENSSL
 # define ENABLE_FIPS_186
@@ -72,11 +72,12 @@ namespace{
       AES_ctx   m_Context;
       byte_t    m_ctr_buf[RNG_BLOCK_SIZE];
       Mutex     m_Lock;
-      boost::random::mt19937 _test_rng;
-      boost::random::uniform_int_distribution<> _test_dist;
+      // Test sequence for dcpomatic_test. The top byte of each std::mt19937 output is the
+      // byte boost::random::uniform_int_distribution<>(0, 255) gave with Boost's mt19937, so
+      // the test sequence is unchanged without the Boost dependency.
+      std::mt19937 _test_rng;
 
       h__RNG()
-	: _test_dist(0, 255)
       {
         memset(m_ctr_buf, 0, RNG_BLOCK_SIZE);
         byte_t rng_key[RNG_KEY_SIZE];
@@ -168,7 +169,7 @@ namespace{
 	if (dcpomatic_test)
 	  {
 	    for (unsigned int i = 0; i < len; ++i)
-	      buf[i] = _test_dist(_test_rng);
+	      buf[i] = static_cast<byte_t>(_test_rng() >> 24);
 	  }
 
 #if HAVE_VALGRIND_MEMCHECK_H
@@ -179,7 +180,6 @@ namespace{
       void reset()
         {
 	  _test_rng.seed(1);
-	  _test_dist.reset();
 	}
     };
 }
