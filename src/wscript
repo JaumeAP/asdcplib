@@ -66,6 +66,7 @@ def build(bld):
                  AS_02_PCM.cpp
                  AS_02_PHDR.cpp
                  AS_02_TimedText.cpp
+                 AS_02_IAB.cpp
                  AS_DCP.cpp
                  AS_DCP_MXF.cpp
                  AS_DCP_AES.cpp
@@ -102,6 +103,7 @@ def build(bld):
               KM_mutex.h
               AS_DCP.h
               AS_02.h
+              AS_02_IAB.h
               dirent_win.h
               Metadata.h
               MXF.h
