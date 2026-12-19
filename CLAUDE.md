@@ -33,11 +33,11 @@ Fork `JaumeAP/asdcplib` of `cinecert/asdcplib`. This repository builds and publi
 
 ## CI
 
-- `.github/workflows/ci.yml`, on Ubuntu only, with the system OpenSSL and Xerces-C, not with the macOS options above. It runs on pushes and pull requests to `main` and by hand (`gh workflow run ci.yml --ref <branch>`). Its `make check` step runs every test, the media tests included. The `.gitlab-ci.yml` runners are CineCert's and never run here.
+- `.github/workflows/ci.yml`, on Ubuntu only, with the system OpenSSL and Xerces-C, not with the macOS options in "Build recipe (gate)" below. It runs on pushes and pull requests to `main` and by hand (`gh workflow run ci.yml --ref <branch>`). Its `make check` step runs every test, the media tests included. The `.gitlab-ci.yml` runners are CineCert's and never run here.
 
 ## Build recipe (gate)
 
-Origin recipe: MACOSX_DEPLOYMENT_TARGET=11.0 autoreconf -if
-Origin recipe: MACOSX_DEPLOYMENT_TARGET=11.0 ./configure --enable-as-02 --enable-dev-headers --with-xerces=/Users/Claude/trabajos/xerces-3.3.0-11.0/install --with-openssl=/Users/Claude/trabajos/openssl-3.5.10/install CPPFLAGS=-I/Users/Claude/osx-environment/arm64/11.0/include LIBS="-framework CoreServices"
-Origin recipe: MACOSX_DEPLOYMENT_TARGET=11.0 make
-Origin recipe: MACOSX_DEPLOYMENT_TARGET=11.0 make check
+Origin recipe: env MACOSX_DEPLOYMENT_TARGET=11.0 autoreconf -if
+Origin recipe: env MACOSX_DEPLOYMENT_TARGET=11.0 ./configure --enable-as-02 --enable-dev-headers --with-xerces=/Users/Claude/trabajos/xerces-3.3.0-11.0/install --with-openssl=/Users/Claude/trabajos/openssl-3.5.10/install CPPFLAGS=-I/Users/Claude/osx-environment/arm64/11.0/include LIBS="-framework CoreServices"
+Origin recipe: env MACOSX_DEPLOYMENT_TARGET=11.0 make
+Origin recipe: env MACOSX_DEPLOYMENT_TARGET=11.0 make check
