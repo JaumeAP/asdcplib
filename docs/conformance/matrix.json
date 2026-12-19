@@ -1608,7 +1608,7 @@
           "test": "-"
         },
         {
-          "code": "src/h__Writer.cpp:370, src/h__Reader.cpp:109",
+          "code": "src/h__Writer.cpp:295, src/h__Writer.cpp:311, src/h__Reader.cpp:109",
           "id": "ST390-05",
           "quote": "The size of the run-in shall be zero bytes.",
           "reason": "Header partition pack is written at offset 0 (first RIP entry is 0, h\\_\\_Writer.cpp:295); reader parses at offset 0 with no run-in search and errors if the first RIP offset is not 0; no test",
@@ -1617,7 +1617,7 @@
           "test": "-"
         },
         {
-          "code": "src/MXF.cpp:997, src/AS_DCP_internal.h:666, src/h__Writer.cpp:369",
+          "code": "src/MXF.cpp:997, src/AS_DCP_internal.h:666, src/h__Writer.cpp:379",
           "id": "ST390-06",
           "quote": "The Header Partition shall be closed and complete. Open or incomplete Header Partitions shall not be used.",
           "reason": "Header is written with the ClosedCompleteHeader key (MXF.cpp:997), first with FooterPartition 0 and the OP1a label, then rewritten at close with the final values. A writer that stops before WriteASDCPFooter leaves a header that claims closed and complete but is not (ST 390 8.2.5 advises an open header in that case). Reader never inspects the partition key; no test",
@@ -1626,7 +1626,7 @@
           "test": "-"
         },
         {
-          "code": "src/MXF.cpp:1181, src/MXF.cpp:1203, src/MXF.cpp:1208, src/h__Writer.cpp:361, src/AS_DCP_JP2K.cpp:1277",
+          "code": "src/MXF.cpp:1181, src/MXF.cpp:1203, src/MXF.cpp:1208, src/h__Writer.cpp:370, src/AS_DCP_JP2K.cpp:1277",
           "id": "ST390-07",
           "quote": "The essence shall be indexed and a complete (i.e., not sparse) Index Table shall be contained in the Footer Partition.",
           "reason": "Footer is written with the segments for the whole duration (CBR: one segment, IndexDuration = frames written; VBR: one entry pushed per frame); IndexSID 129 (MXF.cpp:1079); reader loads footer index through m_IndexAccess (h\\_\\_Reader.cpp:152) without checking completeness; no test",
@@ -1671,7 +1671,7 @@
           "test": "-"
         },
         {
-          "code": "src/MDD.cpp:44, src/MDD.cpp:46, src/h__Writer.cpp:352, src/h__Writer.cpp:354, src/h__Writer.cpp:355, src/h__Writer.cpp:253",
+          "code": "src/MDD.cpp:44, src/MDD.cpp:46, src/h__Writer.cpp:362, src/h__Writer.cpp:363, src/h__Writer.cpp:364, src/h__Writer.cpp:253",
           "id": "ST390-12",
           "quote": "The Universal Label value to define this Operational Pattern shall be as defined in Table 2.",
           "reason": "MDD_OPAtom = 06.0e.2b.34.04.01.01.02.0d.01.02.01.10.00.00.00: byte 8 = 02h, byte 13 = 10h, byte 14 = 00h, bytes 15-16 = 00h, as Table 2 and the note require. Written into header partition, Preface, body partition and footer partition at close; no test compares the bytes",
@@ -1707,16 +1707,16 @@
           "test": "-"
         },
         {
-          "code": "src/h__Writer.cpp:306, src/h__Writer.cpp:307, src/h__Writer.cpp:308, src/h__Writer.cpp:250, src/h__Writer.cpp:357, src/AS_DCP_internal.h:848, src/AS_DCP_internal.h:851",
+          "code": "src/h__Writer.cpp:306, src/h__Writer.cpp:307, src/h__Writer.cpp:308, src/h__Writer.cpp:250, src/h__Writer.cpp:366, src/AS_DCP_internal.h:848, src/AS_DCP_internal.h:851",
           "id": "ST390-16",
           "quote": "the Essence Container batches shall each contain a single entry.",
-          "reason": "Preface.EssenceContainers has one entry (AS_DCP_internal.h:851, filled before the patch), but the header partition receives a second one, MXFGCGenericEssenceMultipleMappings (06.0e.2b.34.04.01.01.03.0d.01.03.01.02.7f.01.00), pushed at h\\_\\_Writer.cpp:307 (ASDCP_GCMULTI_PATCH, AS_DCP_internal.h:53 always defined); body (h\\_\\_Writer.cpp:250) and footer partition (h\\_\\_Writer.cpp:357) copy that two-entry list. Required by ST 429-3 for DCP, contrary to ST 390 8.1",
+          "reason": "Preface.EssenceContainers has one entry (AS_DCP_internal.h:851, filled before the patch), but the header partition receives a second one, MXFGCGenericEssenceMultipleMappings (06.0e.2b.34.04.01.01.03.0d.01.03.01.02.7f.01.00), pushed at h\\_\\_Writer.cpp:307 (ASDCP_GCMULTI_PATCH, AS_DCP_internal.h:53 always defined); body (h\\_\\_Writer.cpp:250) and footer partition (h\\_\\_Writer.cpp:357) copy that two-entry list. Not required by the ST 429-3 editions checked (2007, 2023); the source of the requirement was not identified (ST 429-2 or DCP practice, not checked), contrary to ST 390 8.1",
           "requirement": "Essence container batches hold a single entry (8.1)",
           "status": "not met",
           "test": "-"
         },
         {
-          "code": "src/AS_DCP_internal.h:826, src/AS_DCP_internal.h:851, src/h__Writer.cpp:250, src/h__Writer.cpp:357",
+          "code": "src/AS_DCP_internal.h:826, src/AS_DCP_internal.h:851, src/h__Writer.cpp:250, src/h__Writer.cpp:366",
           "id": "ST390-17",
           "quote": "This value shall be recorded in the Essence Containers property of the Preface Set and all Partition Packs",
           "reason": "Present in all four places on write (for encrypted files the Preface and partitions hold the encrypted label, the descriptor the plain wrapping label); reader does not check consistency; no test",
@@ -1734,7 +1734,7 @@
           "test": "-"
         },
         {
-          "code": "src/AS_DCP_internal.h:343, src/h__Writer.cpp:343",
+          "code": "src/AS_DCP_internal.h:343, src/h__Writer.cpp:352",
           "id": "ST390-19",
           "quote": "shall be constant for the duration of the Essence Track.",
           "reason": "Descriptor is written once in the header before any essence; only ContainerDuration is updated at close; writers cannot change coding parameters mid-file; no test",
@@ -1743,7 +1743,7 @@
           "test": "-"
         },
         {
-          "code": "src/h__Writer.cpp:347, src/h__Writer.cpp:348, src/h__Writer.cpp:364, src/MXF.cpp:150",
+          "code": "src/h__Writer.cpp:357, src/h__Writer.cpp:373, src/MXF.cpp:150",
           "id": "ST390-20",
           "quote": "an OP-Atom file with the value 0 in the Footer Partition property of the Header Partition Pack should contain a Random Index Pack.",
           "reason": "Writer always writes a RIP and sets a non-zero FooterPartition in the header; no test",
@@ -1752,7 +1752,7 @@
           "test": "-"
         },
         {
-          "code": "src/h__Writer.cpp:246, src/h__Writer.cpp:257, src/h__Writer.cpp:258, src/h__Writer.cpp:361",
+          "code": "src/h__Writer.cpp:246, src/h__Writer.cpp:257, src/h__Writer.cpp:258, src/h__Writer.cpp:370",
           "id": "ST390-21",
           "quote": "Footer Partition: Including the complete Index Table, no Header Metadata.",
           "reason": "SMPTE mode writes header, one ClosedCompleteBodyPartition, footer, and nothing else except optional generic-stream partitions (allowed as extensions, \"should not\" contain essence); header partition has no essence. Interop mode has no body partition (ST390-15). Reader accepts both; no test",
