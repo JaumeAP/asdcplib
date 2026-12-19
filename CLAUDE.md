@@ -16,6 +16,17 @@ Fork `JaumeAP/asdcplib` of `cinecert/asdcplib`. This repository builds and publi
 - Archive: `asdcplib-2.13.5-macos-arm64.tar.gz`, checksum in `asdcplib-2.13.5-macos-arm64.tar.gz.sha256`. It holds `bin/`, `include/` (development headers included) and `lib/` (static `.a`, dylib and `.la`), to be extracted into `/usr/local`.
 - Install: first `shasum -a 256 -c asdcplib-2.13.5-macos-arm64.tar.gz.sha256`; only if it passes, `tar -xzf asdcplib-2.13.5-macos-arm64.tar.gz -C /usr/local`. The dylib file and install names carry the version (`libasdcp-2.13.5.dylib`): after installing a new version, remove the previous `lib{kumu,asdcp,as02}-<old version>.dylib` from `/usr/local/lib` and relink the repositories that use them, or they keep loading the old one.
 
+## Releasing a new version
+
+Only from this repository. A new library version is a new tag and a new release; a published tag is never moved and a release is never rebuilt.
+
+1. Update the dependencies to their latest releases: OpenSSL (`/Users/Claude/trabajos/openssl-<version>/install`, built outside the repo with `MACOSX_DEPLOYMENT_TARGET=11.0`) and Xerces-C (`/Users/Claude/trabajos/xerces-<version>-11.0`), and autotools in `~/.local`. Check each download's checksum, scan it with cc-audit, and log it in that folder's SETUP-LOG.md.
+1. Bump `AC_INIT` in `configure.ac` and the release lines of this file.
+1. Clean build with the commands under "Build recipe (gate)", `make check`, then `make install DESTDIR=<stage>`.
+1. `tar -czf asdcplib-<version>-macos-arm64.tar.gz -C <stage>/usr/local bin include lib`, then its `.sha256` with `shasum -a 256`.
+1. Check the staged build: `asdcp-info -V` prints the version, `otool -L` on the dylibs shows no OpenSSL or Xerces-C.
+1. CI green on the branch, merge into `main`, tag `rel_<major>_<minor>_<patch>` on that commit, publish the GitHub release with both files, download the asset and check it with `shasum -a 256 -c`.
+
 ## Fork changes (not in upstream)
 
 - AS_02 IAB `ReadFrame`: growing the frame buffer keeps the bytes already read; preamble or frame lengths that would wrap the `ui32_t` frame size return `RESULT_FORMAT`. Test: `as-02-iab-readframe-test`.
