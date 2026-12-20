@@ -328,3 +328,7 @@ endif (USE_ASDCP_JXS)
 install(TARGETS ${install_targets} RUNTIME DESTINATION bin)
 install(FILES ${as02_deploy_header} ${asdcp_deploy_header} DESTINATION include)
 install(EXPORT asdcplibtargets DESTINATION targets)
+# The version of the installed build, next to the export: a consumer reads it to require a version, as asdcplib has no
+# CMake package configuration file.
+file(WRITE ${PROJECT_BINARY_DIR}/asdcplib-version.cmake "set(asdcplib_VERSION \"${VERSION_STRING}\")\n")
+install(FILES ${PROJECT_BINARY_DIR}/asdcplib-version.cmake DESTINATION targets)
