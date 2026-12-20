@@ -17,6 +17,7 @@
 src/.deps
 src/.libs
 /build
+/install
 
 ###
 # some tool dirs
