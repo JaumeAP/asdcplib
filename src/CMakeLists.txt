@@ -332,3 +332,13 @@ install(EXPORT asdcplibtargets DESTINATION targets)
 # CMake package configuration file.
 file(WRITE ${PROJECT_BINARY_DIR}/asdcplib-version.cmake "set(asdcplib_VERSION \"${VERSION_STRING}\")\n")
 install(FILES ${PROJECT_BINARY_DIR}/asdcplib-version.cmake DESTINATION targets)
+# The installed CMake package, find_package(asdcplib CONFIG): the same export at lib/cmake/asdcplib, the package
+# configuration (which adds the installed include folder to the three targets) and its version file.
+install(EXPORT asdcplibtargets FILE asdcplibTargets.cmake DESTINATION lib/cmake/asdcplib)
+include(CMakePackageConfigHelpers)
+configure_package_config_file(${PROJECT_SOURCE_DIR}/cmake/asdcplibConfig.cmake.in
+	${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfig.cmake INSTALL_DESTINATION lib/cmake/asdcplib)
+write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfigVersion.cmake VERSION ${VERSION_STRING}
+	COMPATIBILITY SameMinorVersion)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfig.cmake ${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfigVersion.cmake
+	DESTINATION lib/cmake/asdcplib)
