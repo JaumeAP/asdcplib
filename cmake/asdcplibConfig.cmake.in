@@ -6,18 +6,22 @@ set_and_check(asdcplib_INCLUDE_DIR "${PACKAGE_PREFIX_DIR}/include")
 # The targets file returns early when the targets are already imported (a second find_package in the same scope, or the
 # older targets/asdcplibtargets.cmake included first), so a value is appended only when the target does not have it yet.
 foreach(asdcplib_target libkumu libasdcp libas02)
-  get_target_property(asdcplib_includes ${asdcplib_target} INTERFACE_INCLUDE_DIRECTORIES)
-  list(FIND asdcplib_includes "${asdcplib_INCLUDE_DIR}" asdcplib_found)
-  if(asdcplib_found EQUAL -1)
-    set_property(TARGET ${asdcplib_target} APPEND PROPERTY INTERFACE_INCLUDE_DIRECTORIES "${asdcplib_INCLUDE_DIR}")
-  endif()
-  # The installed headers pick the Windows code (dirent_win.h, the Win32 mutex) only with KM_WIN32, which the library
-  # itself is built with on Windows.
-  if(WIN32)
-    get_target_property(asdcplib_definitions ${asdcplib_target} INTERFACE_COMPILE_DEFINITIONS)
-    list(FIND asdcplib_definitions KM_WIN32 asdcplib_found)
+  # Targets of an asdcplib built in the same project (add_subdirectory) are not the package's: leave them as they are.
+  get_target_property(asdcplib_imported ${asdcplib_target} IMPORTED)
+  if(asdcplib_imported)
+    get_target_property(asdcplib_includes ${asdcplib_target} INTERFACE_INCLUDE_DIRECTORIES)
+    list(FIND asdcplib_includes "${asdcplib_INCLUDE_DIR}" asdcplib_found)
     if(asdcplib_found EQUAL -1)
-      set_property(TARGET ${asdcplib_target} APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS KM_WIN32)
+      set_property(TARGET ${asdcplib_target} APPEND PROPERTY INTERFACE_INCLUDE_DIRECTORIES "${asdcplib_INCLUDE_DIR}")
+    endif()
+    # The installed headers pick the Windows code (dirent_win.h, the Win32 mutex) only with KM_WIN32, which the library
+    # itself is built with on Windows.
+    if(WIN32)
+      get_target_property(asdcplib_definitions ${asdcplib_target} INTERFACE_COMPILE_DEFINITIONS)
+      list(FIND asdcplib_definitions KM_WIN32 asdcplib_found)
+      if(asdcplib_found EQUAL -1)
+        set_property(TARGET ${asdcplib_target} APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS KM_WIN32)
+      endif()
     endif()
   endif()
 endforeach()
