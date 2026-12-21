@@ -328,7 +328,24 @@ endif (USE_ASDCP_JXS)
 install(TARGETS ${install_targets} RUNTIME DESTINATION bin)
 install(FILES ${as02_deploy_header} ${asdcp_deploy_header} DESTINATION include)
 install(EXPORT asdcplibtargets DESTINATION targets)
-# The version of the installed build, next to the export: a consumer reads it to require a version, as asdcplib has no
-# CMake package configuration file.
+# The version of the installed build, next to the export in targets/: consumers that read that export directly, written
+# before the package configuration file below existed, read it to require a version.
 file(WRITE ${PROJECT_BINARY_DIR}/asdcplib-version.cmake "set(asdcplib_VERSION \"${VERSION_STRING}\")\n")
 install(FILES ${PROJECT_BINARY_DIR}/asdcplib-version.cmake DESTINATION targets)
+# The installed CMake package, find_package(asdcplib CONFIG): the same export at lib/cmake/asdcplib, the package
+# configuration (which adds the installed include folder to the three targets) and its version file. The copy in
+# targets/ above is the older location, kept for the consumers that still read it.
+set(asdcplib_CMAKE_DIR lib/cmake/asdcplib)
+install(EXPORT asdcplibtargets FILE asdcplibTargets.cmake DESTINATION ${asdcplib_CMAKE_DIR})
+include(CMakePackageConfigHelpers)
+configure_package_config_file(${PROJECT_SOURCE_DIR}/cmake/asdcplibConfig.cmake.in
+	${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfig.cmake INSTALL_DESTINATION ${asdcplib_CMAKE_DIR})
+if(CMAKE_VERSION VERSION_LESS 3.11) # SameMinorVersion is new in CMake 3.11
+	configure_file(${PROJECT_SOURCE_DIR}/cmake/asdcplibConfigVersion.cmake.in
+		${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfigVersion.cmake @ONLY)
+else()
+	write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfigVersion.cmake VERSION ${VERSION_STRING}
+		COMPATIBILITY SameMinorVersion)
+endif()
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfig.cmake ${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfigVersion.cmake
+	DESTINATION ${asdcplib_CMAKE_DIR})
