@@ -339,7 +339,12 @@ install(EXPORT asdcplibtargets FILE asdcplibTargets.cmake DESTINATION ${asdcplib
 include(CMakePackageConfigHelpers)
 configure_package_config_file(${PROJECT_SOURCE_DIR}/cmake/asdcplibConfig.cmake.in
 	${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfig.cmake INSTALL_DESTINATION ${asdcplib_CMAKE_DIR})
-write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfigVersion.cmake VERSION ${VERSION_STRING}
-	COMPATIBILITY SameMinorVersion)
+if(CMAKE_VERSION VERSION_LESS 3.11) # SameMinorVersion is new in CMake 3.11
+	configure_file(${PROJECT_SOURCE_DIR}/cmake/asdcplibConfigVersion.cmake.in
+		${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfigVersion.cmake @ONLY)
+else()
+	write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfigVersion.cmake VERSION ${VERSION_STRING}
+		COMPATIBILITY SameMinorVersion)
+endif()
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfig.cmake ${CMAKE_CURRENT_BINARY_DIR}/asdcplibConfigVersion.cmake
 	DESTINATION ${asdcplib_CMAKE_DIR})
