@@ -1,13 +1,16 @@
 # The asdcplib package: the libraries libkumu, libasdcp and libas02 (no namespace), installed with their headers.
 @PACKAGE_INIT@
-include("${CMAKE_CURRENT_LIST_DIR}/asdcplibTargets.cmake")
-# The public headers are installed in include/ of the prefix, next to the libraries in lib/.
-set_and_check(asdcplib_INCLUDE_DIR "${PACKAGE_PREFIX_DIR}/include")
-foreach(asdcplib_target libkumu libasdcp libas02)
-  set_property(TARGET ${asdcplib_target} APPEND PROPERTY INTERFACE_INCLUDE_DIRECTORIES "${asdcplib_INCLUDE_DIR}")
+# A second find_package(asdcplib) in the same scope finds the targets already imported: the targets file returns
+# early, and their properties below must not be appended again.
+if(NOT TARGET libkumu)
+  include("${CMAKE_CURRENT_LIST_DIR}/asdcplibTargets.cmake")
+  # The public headers are installed in include/ of the prefix, next to the libraries in lib/.
+  set_and_check(asdcplib_INCLUDE_DIR "${PACKAGE_PREFIX_DIR}/include")
+  set_property(TARGET libkumu libasdcp libas02 APPEND PROPERTY INTERFACE_INCLUDE_DIRECTORIES "${asdcplib_INCLUDE_DIR}")
   # The installed headers pick the Windows code (dirent_win.h, the Win32 mutex) only with KM_WIN32, which the library
   # itself is built with on Windows.
   if(WIN32)
-    set_property(TARGET ${asdcplib_target} APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS KM_WIN32)
+    set_property(TARGET libkumu libasdcp libas02 APPEND PROPERTY INTERFACE_COMPILE_DEFINITIONS KM_WIN32)
   endif()
-endforeach()
+endif()
+check_required_components(asdcplib)
